@@ -54,9 +54,9 @@ function isApiSidebarItem(item) {
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-    title: 'My Site',
-    tagline: 'Dinosaurs are cool',
-    favicon: 'img/favicon.ico',
+    title: 'VStuff Documentation',
+    tagline: 'Docs for the VStuff mod',
+    favicon: 'img/icon.png',
 
     // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
     future: {
@@ -64,10 +64,10 @@ const config = {
     },
 
     // Set the production url of your site here
-    url: 'https://yayevy.github.io/vstuffcontinued',
+    url: 'https://yayevy.github.io/',
     // Set the /<baseUrl>/ pathname under which your site is served
     // For GitHub pages deployment, it is often '/<projectName>/'
-    baseUrl: '/',
+    baseUrl: '/vstuffcontinued/',
 
     // GitHub pages deployment config.
     // If you aren't using GitHub pages, you don't need these.
@@ -136,24 +136,23 @@ const config = {
                 title: 'VStuff',
                 logo: {
                     alt: 'VStuff Logo',
-                    src: 'img/logo.svg',
+                    src: 'img/icon.png',
                 },
                 items: [
                     {
                         type: 'docSidebar',
-                        sidebarId: 'tutorialSidebar',
+                        sidebarId: 'ropeSidebar',
                         position: 'left',
-                        label: 'Tutorial',
+                        label: 'Docs',
                     },
                     {
                         type: 'docSidebar',
                         sidebarId: 'apiSidebar',
                         position: 'left',
-                        label: 'API', // Text shown on the top tab
+                        label: 'API',
                     },
-                    { to: '/blog', label: 'Blog', position: 'left' },
                     {
-                        href: 'https://github.com/facebook/docusaurus',
+                        href: 'https://github.com/yayEvy/vstuffcontinued',
                         label: 'GitHub',
                         position: 'right',
                     },
@@ -163,28 +162,11 @@ const config = {
                 style: 'dark',
                 links: [
                     {
-                        title: 'Docs',
-                        items: [
-                            {
-                                label: 'Tutorial',
-                                to: '/docs/intro',
-                            },
-                        ],
-                    },
-                    {
                         title: 'Community',
                         items: [
                             {
-                                label: 'Stack Overflow',
-                                href: 'https://stackoverflow.com/questions/tagged/docusaurus',
-                            },
-                            {
                                 label: 'Discord',
-                                href: 'https://discordapp.com/invite/docusaurus',
-                            },
-                            {
-                                label: 'X',
-                                href: 'https://x.com/docusaurus',
+                                href: 'tbd',
                             },
                         ],
                     },
@@ -192,21 +174,18 @@ const config = {
                         title: 'More',
                         items: [
                             {
-                                label: 'Blog',
-                                to: '/blog',
-                            },
-                            {
                                 label: 'GitHub',
-                                href: 'https://github.com/facebook/docusaurus',
+                                href: 'https://github.com/yayEvy/vstuffcontinued',
                             },
                         ],
                     },
                 ],
-                copyright: `Copyright © ${new Date().getFullYear()} My Project, Inc. Built with Docusaurus.`,
+                copyright: `Copyright © ${new Date().getFullYear()} VStuff Team. Built with Docusaurus.`,
             },
             prism: {
-                theme: prismThemes.github,
-                darkTheme: prismThemes.dracula,
+                theme: prismThemes.vsLight,
+                darkTheme: prismThemes.nightOwl,
+                additionalLanguages: ['json', 'json5', 'java', 'groovy'],
             },
         }),
     markdown: {
