@@ -17,6 +17,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
     id 'org.parchmentmc.librarian.forgegradle' version '1.+'
     id 'com.gradleup.shadow' version '8.3.11'
+    id "org.flixelgdx.docletmd" version "0.2.1"
 }
 
 apply plugin: 'maven-publish'
@@ -254,4 +255,39 @@ tasks.build.dependsOn('reobfJarJar')
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+def apiDocsDir = file('docs-site/docs/api')
+
+def gitRef = providers.exec {
+    commandLine 'git', 'rev-parse', '--abbrev-ref', 'HEAD'
+}.standardOutput.asText.map { it.trim() }.getOrElse('main')
+
+// If HEAD is detached (e.g., during a tag build in CI), fall back to the exact tag or short commit SHA
+if (gitRef == 'HEAD') {
+    gitRef = providers.exec {
+        commandLine 'git', 'describe', '--tags', '--exact-match'
+    }.standardOutput.asText.map { it.trim() }.orElse(
+            providers.exec {
+                commandLine 'git', 'rev-parse', '--short', 'HEAD'
+            }.standardOutput.asText.map { it.trim() }
+    ).getOrElse('main')
+}
+
+docletmd {
+    outputDir = apiDocsDir
+    additionalArgs = [
+            '-sourceBase',
+            "https://github.com${gitRef}/src/main/java/"
+    ]
+}
+
+tasks.register('cleanApiDocs', Delete) {
+    delete fileTree(apiDocsDir) {
+        exclude '_category_.json'
+    }
+}
+
+tasks.named('generateDocletMD') {
+    dependsOn 'cleanApiDocs'
 }
