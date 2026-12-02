@@ -166,7 +166,7 @@ const config = {
                         items: [
                             {
                                 label: 'Discord',
-                                href: 'tbd',
+                                href: 'https://discord.gg/aWzMfw66uz',
                             },
                         ],
                     },
