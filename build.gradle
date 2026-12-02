@@ -259,26 +259,11 @@ tasks.withType(JavaCompile).configureEach {
 
 def apiDocsDir = file('docs-site/docs/api')
 
-def gitRef = providers.exec {
-    commandLine 'git', 'rev-parse', '--abbrev-ref', 'HEAD'
-}.standardOutput.asText.map { it.trim() }.getOrElse('main')
-
-// If HEAD is detached (e.g., during a tag build in CI), fall back to the exact tag or short commit SHA
-if (gitRef == 'HEAD') {
-    gitRef = providers.exec {
-        commandLine 'git', 'describe', '--tags', '--exact-match'
-    }.standardOutput.asText.map { it.trim() }.orElse(
-            providers.exec {
-                commandLine 'git', 'rev-parse', '--short', 'HEAD'
-            }.standardOutput.asText.map { it.trim() }
-    ).getOrElse('main')
-}
-
 docletmd {
     outputDir = apiDocsDir
     additionalArgs = [
             '-sourceBase',
-            "https://github.com${gitRef}/src/main/java/"
+            "https://github.com/yayEvy/vstuffcontinued/blob/main/src/main/java/"
     ]
 }
 
