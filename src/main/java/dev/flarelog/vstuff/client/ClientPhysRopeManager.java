@@ -2,6 +2,7 @@ package dev.flarelog.vstuff.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
+import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
@@ -34,7 +35,7 @@ public class ClientPhysRopeManager {
     private static final Map<Integer, ClientPhysRope> clientConstraints = new ConcurrentHashMap<>();
     private static final Map<Integer, Pair<Vector3d,Vector3d>> prevStartEndRelativeVectors = new ConcurrentHashMap<>();
 
-    public static void addClientConstraint(Integer id, Vector3d pos0, Vector3d pos1, List<RopeSegment> segments, ResourceKey<RopeStyle> style, RopeType type) {
+    public static void addClientConstraint(Integer id, LocalPosAndBodyId pos0, LocalPosAndBodyId pos1, List<RopeSegment> segments, ResourceKey<RopeStyle> style, RopeType type) {
         clientConstraints.put(id, new ClientPhysRope(id, pos0, pos1, segments, style, type));
     }
 

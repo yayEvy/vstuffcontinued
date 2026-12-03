@@ -23,6 +23,14 @@ plugins {
 apply plugin: 'maven-publish'
 apply plugin: 'org.spongepowered.mixin'
 
+idea {
+    module {
+        excludeDirs += file('docs-site/node_modules')
+        excludeDirs += file('docs-site/build')
+        excludeDirs += file('docs-site/.docusaurus')
+    }
+}
+
 mixin {
     add sourceSets.main, "vstuff.refmap.json"
     config "vstuff.mixins.json"
@@ -151,6 +159,11 @@ repositories {
             includeGroup "curse.maven"
         }
     }
+
+    maven {
+        url = 'https://maven.unstoppablewhimsy.dev/'
+    }
+
 }
 jarJar.enable()
 dependencies {
@@ -164,11 +177,11 @@ dependencies {
 
 
     embedLibrary("org.apache.commons:commons-jexl3:3.7.1")
-//    jarJar("org.apache.commons:commons-jexl3:3.7.1") {
-//        jarJar.ranged(it, "[3.7.1,)")
-//    }
 
-//    minecraftLibrary("org.mariuszgromada.math:MathParser.org-mXparser:6.1.2")
+    implementation fg.deobf('dev.jcm.arbor:arbor:1.0.1')
+    jarJar('dev.jcm.arbor:arbor:1.0.1') {
+        jarJar.pin(it, '1.0.1')
+    }
 
     implementation "org.joml:joml:1.10.5"
     implementation "com.fasterxml.jackson.core:jackson-annotations:2.13.3"

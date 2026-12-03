@@ -59,7 +59,7 @@ public class AddRopePacket extends SimplePacketBase {
     @Override
     public boolean handle(NetworkEvent.Context context) {
 //        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPhysRopeManager.addClientConstraint(id, pos0, pos1, segments, styleKey, null)));
-        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPhysRopeManager.addClientConstraint(rope.getRopeId(), rope.getPosData0().pos(), rope.getPosData1().pos(), rope.getSegments(), rope.getStyleKey(), rope.getType())));
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPhysRopeManager.addClientConstraint(rope.getRopeId(), rope.getPosData0(), rope.getPosData1(), rope.getSegments(), rope.getStyleKey(), rope.getType())));
         return true;
     }
 

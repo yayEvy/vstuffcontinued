@@ -2,6 +2,7 @@ package dev.flarelog.vstuff.content.ropes;
 
 import dev.flarelog.vstuff.content.ropes.style.RopeStyleManager;
 import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
+import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
 import dev.flarelog.vstuff.index.VStuffAdvancements;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
@@ -29,6 +30,8 @@ import dev.flarelog.vstuff.network.VStuffPackets;
 import dev.flarelog.vstuff.internal.utility.RopeUtil;
 
 public class RopeItem extends Item {
+
+    private static final ResourceKey<RopeType> NORMAL = ResourceKey.create(VStuffRegistries.ROPE_TYPE, VStuff.asResource("normal"));
 
     public RopeItem(Properties properties) {
         super(properties);
@@ -103,7 +106,7 @@ public class RopeItem extends Item {
         RopeFactory.tryCreateRope(serverLevel,
                 LocalPosAndBodyId.from(firstClickedPos, serverLevel),
                 LocalPosAndBodyId.from(clickedPos, serverLevel),
-                ResourceKey.create(VStuffRegistries.ROPE_TYPE, VStuff.asResource("normal")),
+                this.getType(serverLevel),
                 RopeStyleManager.get(heldItem.getOrCreateTag()),
                 (ropeResult) -> {
                     if (ropeResult.valid) {
@@ -126,6 +129,10 @@ public class RopeItem extends Item {
         RopeUtil.resetTag(heldItem);
 
         return InteractionResult.SUCCESS;
+    }
+
+    protected RopeType getType(ServerLevel level) {
+        return level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_TYPE).get(NORMAL);
     }
 
     @Override

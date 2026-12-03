@@ -1,19 +1,23 @@
 package dev.flarelog.vstuff.content.ropes.data;
 
+import ca.weblite.objc.Client;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.internal.utility.CodecUtil;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.bodies.ServerVsBody;
+import org.valkyrienskies.core.api.bodies.VsBody;
 import org.valkyrienskies.core.api.ships.QueryableShipData;
 import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.ServerShipWorld;
+import org.valkyrienskies.core.api.world.ShipWorld;
 import org.valkyrienskies.mod.api.ValkyrienSkies;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
@@ -64,7 +68,16 @@ public record LocalPosAndBodyId(@NotNull Vector3d pos, @Nullable Long id) {
         ServerVsBody body = shipWorld.getAllBodies().getById(this.id());
         if (body == null) return pos;
         Vector3d vector3d = body.getKinematics().getTransform().getToWorld().transformPosition(pos, new Vector3d());
-        VStuff.LOGGER.warn(String.valueOf(vector3d));
+        return vector3d;
+    }
+
+    public Vector3d getWorldPos(Level level) {
+        if (this.id() == null) return pos;
+        ShipWorld shipWorld = ValkyrienSkies.api().getShipWorld(level);
+        if (shipWorld == null) return pos;
+        VsBody body = shipWorld.getAllBodies().getById(this.id());
+        if (body == null) return pos;
+        Vector3d vector3d = body.getKinematics().getTransform().getToWorld().transformPosition(pos, new Vector3d());
         return vector3d;
     }
 

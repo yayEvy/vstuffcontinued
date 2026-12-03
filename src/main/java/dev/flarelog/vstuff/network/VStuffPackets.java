@@ -33,7 +33,8 @@ public enum VStuffPackets {
     STYLE_SELECT(StyleSelectPacket.class, StyleSelectPacket::new, PLAY_TO_SERVER),
     PHYS_GRABBER_GRAB(GrabPacket.class, GrabPacket::new, PLAY_TO_SERVER),
     PHYS_GRABBER_UPDATE(UpdatePacket.class, UpdatePacket::new, PLAY_TO_SERVER),
-    PHYS_GRABBER_RELEASE(ReleasePacket.class, ReleasePacket::new, PLAY_TO_SERVER)
+    PHYS_GRABBER_RELEASE(ReleasePacket.class, ReleasePacket::new, PLAY_TO_SERVER),
+    EDITOR_TYPE(EditorTypeSetPacket.class, EditorTypeSetPacket::new, PLAY_TO_SERVER)
     ;
 
     public static SimpleChannel channel() {

@@ -43,6 +43,14 @@ public class VStuffItems {
                     .defaultModel()
                     .register();
 
+    public static final ItemEntry<RopeEditorItem> EDITOR =
+            REGISTRATE.item("rope_editor", RopeEditorItem::new)
+                    .properties(p -> p
+                            .stacksTo(1)
+                    )
+                    .defaultModel()
+                    .register();
+
     public static final ItemEntry<PhysGrabberItem> PHYS_GRABBER =
             REGISTRATE.item("phys_grabber", PhysGrabberItem::new)
                     .properties(p -> p

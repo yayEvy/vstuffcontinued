@@ -1,11 +1,14 @@
 package dev.flarelog.vstuff.internal.utility;
 
+import dev.flarelog.vstuff.client.ClientPhysRope;
+import dev.flarelog.vstuff.client.ClientPhysRopeManager;
 import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyleManager;
 import dev.flarelog.vstuff.content.ropes.type.JointValuesContext;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.index.VStuffItems;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -121,6 +124,28 @@ public class RopeUtil {
         Rope rope = findPhysRope(level, player);
         return rope == null ? null : rope.getRopeId();
     }
+
+    public static @Nullable ClientPhysRope findPhysRope(ClientLevel level, Player player) {
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 lookVec = player.getViewVector(1.0f);
+        double maxDistance = player.getBlockReach();
+        double minDistance = Double.MAX_VALUE;
+        ClientPhysRope closest = null;
+
+        for (ClientPhysRope rope : ClientPhysRopeManager.getClientConstraints().values()) {
+            Vector3d a = rope.pos0().getWorldPos(level);
+            Vector3d b = rope.pos1().getWorldPos(level);
+
+            double dist = getDistanceToRope(eyePos, lookVec, a, b, maxDistance);
+            if (dist < minDistance && dist <= 1.0) {
+                minDistance = dist;
+                closest = rope;
+            }
+        }
+
+        return closest;
+    }
+
 
     public static @Nullable Rope findPhysRope(ServerLevel level, Player player) {
         Vec3 eyePos = player.getEyePosition();
