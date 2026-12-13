@@ -1,166 +1,75 @@
 package dev.flarelog.vstuff.internal.utility;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
+import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
+import dev.flarelog.vstuff.internal.rendering.RopePath;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
 
 public final class RopeRenderUtils {
-    public static final int    ROPE_CURVE_SEGMENTS  = 32;
-    public static final float  NORMAL_ROPE_V_SCALE  = 2.5f;
-    public static final float  CHAIN_ROPE_V_SCALE   = 0.5f;
-    public static final float  ROPE_SAG_FACTOR      = 1.02f;
-    public static final float  WIND_STRENGTH        = 0.02f;
-    public static final float ORIENTATION_SMOOTH_FACTOR = 0.15f; // lower is smoother ye0yepeyepe
 
-    private static final BlockPos.MutableBlockPos SHARED_MUTABLE_POS = new BlockPos.MutableBlockPos();
+    public static final float NORMAL_ROPE_V_SCALE = 2.5f;
+    public static final float CHAIN_ROPE_V_SCALE = 1.2f;
+
+    /**
+     * Pieces longer than this (in blocks) get extra points, so light changes along them.
+     */
+    public static final double MAX_PIECE_LENGTH = 1.0;
+    public static final int WHITE = 0xFFFFFFFF;
+
+    private RopeRenderUtils() {
+    }
 
     public static float getRopeWidth() {
         return VStuffConfigs.client().ropeThickness.get().floatValue();
     }
 
-    public static Vector3d[] computeCurve(Vector3d startRelative, Vector3d endRelative,
-                                          double sagAmount, float windOffset,
-                                          float stableGameTime) {
-        Vector3d[] curve = new Vector3d[ROPE_CURVE_SEGMENTS + 1];
-        for (int i = 0; i <= ROPE_CURVE_SEGMENTS; i++) {
-            float t = (float) i / ROPE_CURVE_SEGMENTS;
-            double x = startRelative.x + (endRelative.x - startRelative.x) * t;
-            double y = startRelative.y + (endRelative.y - startRelative.y) * t;
-            double z = startRelative.z + (endRelative.z - startRelative.z) * t;
+    /**
+     * Draws a closed tube around the path.
+     * Four sides with angleOffset = PI / 4 gives the classic square rope.
+     * Each side shows the texture across [uMin, uMax]; v runs with distance along the rope.
+     *
+     * @param smooth true: normals point out from the centre at each vertex (round look).
+     *               false: one normal per side (flat look).
+     */
+    public static void tube(VertexConsumer c, PoseStack.Pose pose, RopePath p, double radius, int sides, double angleOffset, boolean smooth, float vScale, float uMin, float uMax, int argb) {
+        Matrix4f m = pose.pose();
+        Matrix3f nm = pose.normal();
+        double step = Math.PI * 2 / sides;
 
-            double sagCurve  = Math.sin(t * Math.PI) * sagAmount;
-            double windSwayX = Math.sin((stableGameTime * 0.7 + t * 2)) * windOffset * Math.max(sagAmount, 0.1) * 0.3;
-            double windSwayZ = Math.cos((stableGameTime * 0.5 + t * 1.5)) * windOffset * Math.max(sagAmount, 0.1) * 0.15;
+        for (int s = 0; s < sides; s++) {
+            double a0 = angleOffset + s * step;
+            double a1 = a0 + step;
+            double mid = a0 + step / 2;
+            double c0 = Math.cos(a0), s0 = Math.sin(a0);
+            double c1 = Math.cos(a1), s1 = Math.sin(a1);
+            double nc0 = smooth ? c0 : Math.cos(mid), ns0 = smooth ? s0 : Math.sin(mid);
+            double nc1 = smooth ? c1 : Math.cos(mid), ns1 = smooth ? s1 : Math.sin(mid);
 
-            curve[i] = new Vector3d(x + windSwayX, y - sagCurve, z + windSwayZ);
-        }
-        return curve;
-    }
-
-    public static int[] computeLighting(Vector3d[] curve, Level level,
-                                        net.minecraft.world.phys.Vec3 cameraPos) {
-        int[] light = new int[ROPE_CURVE_SEGMENTS + 1];
-        boolean[] isSolid = new boolean[ROPE_CURVE_SEGMENTS + 1];
-        BlockPos.MutableBlockPos mutPos = SHARED_MUTABLE_POS;
-
-        for (int i = 0; i <= ROPE_CURVE_SEGMENTS; i++) {
-            mutPos.set(
-                    curve[i].x + cameraPos.x,
-                    curve[i].y + cameraPos.y,
-                    curve[i].z + cameraPos.z
-            );
-            BlockState state = level.getBlockState(mutPos);
-            light[i] = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, mutPos);
-            if (state.getLightBlock(level, mutPos) > 0 && state.isCollisionShapeFullBlock(level, mutPos)) {
-                isSolid[i] = true;
+            for (int i = 0; i < p.size - 1; i++) {
+                float v0 = (float) (p.distance[i] * vScale);
+                float v1 = (float) (p.distance[i + 1] * vScale);
+                // Counter-clockwise seen from outside, so back-face culling keeps the outside.
+                ringVertex(c, m, nm, p, i, c0, s0, nc0, ns0, radius, uMin, v0, argb);
+                ringVertex(c, m, nm, p, i + 1, c0, s0, nc0, ns0, radius, uMin, v1, argb);
+                ringVertex(c, m, nm, p, i + 1, c1, s1, nc1, ns1, radius, uMax, v1, argb);
+                ringVertex(c, m, nm, p, i, c1, s1, nc1, ns1, radius, uMax, v0, argb);
             }
         }
-
-        int lastValid = light[0];
-        for (int i = 0; i <= ROPE_CURVE_SEGMENTS; i++) {
-            if (isSolid[i]) light[i] = lastValid;
-            else lastValid = light[i];
-        }
-
-        lastValid = light[ROPE_CURVE_SEGMENTS];
-        for (int i = ROPE_CURVE_SEGMENTS; i >= 0; i--) {
-            if (isSolid[i]) {
-                int block1 = LightTexture.block(light[i]);
-                int sky1   = LightTexture.sky(light[i]);
-                int block2 = LightTexture.block(lastValid);
-                int sky2   = LightTexture.sky(lastValid);
-                light[i]   = LightTexture.pack(Math.max(block1, block2), Math.max(sky1, sky2));
-            } else {
-                lastValid = light[i];
-            }
-        }
-
-        return light;
     }
 
-    public static double computeSag(double actualLength, double maxLength) {
-        double stretchFactor = Math.min(actualLength / Math.max(maxLength, 0.1), 1.0);
-        return ROPE_SAG_FACTOR * (1.0 - stretchFactor * stretchFactor) * actualLength * 0.35;
+    /**
+     * One vertex on the ring at point i, at angle (cos, sin) around the frame (binormal, normal).
+     */
+    private static void ringVertex(VertexConsumer c, Matrix4f m, Matrix3f nm, RopePath p, int i, double cos, double sin, double ncos, double nsin, double radius, float u, float v, int argb) {
+        Vector3d o = p.pos[i], b = p.binormal[i], n = p.normal[i];
+        vertex(c, m, nm, o.x + (cos * b.x + sin * n.x) * radius, o.y + (cos * b.y + sin * n.y) * radius, o.z + (cos * b.z + sin * n.z) * radius, argb, u, v, p.light[i], ncos * b.x + nsin * n.x, ncos * b.y + nsin * n.y, ncos * b.z + nsin * n.z);
     }
 
-    public static float computeWindOffset(float stableGameTime) {
-        return (float) (Math.sin(stableGameTime * 0.8) * 0.3
-                + Math.sin(stableGameTime * 1.3) * 0.2) * WIND_STRENGTH;
-    }
-
-    public static Vector3d right(Vector3d direction, Vector3d upOut) {
-        Vector3d worldUp = new Vector3d(0, 1, 0);
-        Vector3d right = new Vector3d();
-
-        if (Math.abs(direction.dot(worldUp)) > 0.9) {
-            right.set(1, 0, 0);
-        } else {
-            direction.cross(worldUp, right).normalize();
-        }
-
-        right.cross(direction, upOut).normalize();
-        return right;
-    }
-
-    public static Vector3d neg(Vector3d v) {
-        return new Vector3d(v).mul(-1);
-    }
-
-    public static Vector3d v3dAddAdd(Vector3d v, Vector3d a, Vector3d b) {
-        return new Vector3d(v).add(a).add(b);
-    }
-
-    public static Vector3d v3dSubAdd(Vector3d v, Vector3d sub, Vector3d add) {
-        return new Vector3d(v).sub(sub).add(add);
-    }
-
-    public static Vector3d v3dSubSub(Vector3d v, Vector3d a, Vector3d b) {
-        return new Vector3d(v).sub(a).sub(b);
-    }
-
-    public static void renderFace(VertexConsumer consumer, Matrix4f matrix,
-                                  Vector3d v1, Vector3d v2, Vector3d v3, Vector3d v4,
-                                  float vStart, float vEnd,
-                                  int lightStart, int lightEnd,
-                                  Vector3d normal) {
-        renderFace(consumer, matrix, v1, v2, v3, v4, vStart, vEnd, lightStart, lightEnd, normal, 1.0f);
-    }
-
-    public static void renderFace(VertexConsumer consumer, Matrix4f matrix,
-                                  Vector3d v1, Vector3d v2, Vector3d v3, Vector3d v4,
-                                  float vStart, float vEnd,
-                                  int lightStart, int lightEnd,
-                                  Vector3d normal, float uMax) {
-        float uOffset = (1.0f - uMax) / 2.0f;
-        addRopeVertex(consumer, matrix, v1, uOffset, vStart, lightStart, normal);
-        addRopeVertex(consumer, matrix, v2, uOffset + uMax, vStart, lightStart, normal);
-        addRopeVertex(consumer, matrix, v3, uOffset, vEnd,   lightEnd,   normal);
-        addRopeVertex(consumer, matrix, v2, uOffset + uMax, vStart, lightStart, normal);
-        addRopeVertex(consumer, matrix, v4, uOffset + uMax, vEnd,   lightEnd,   normal);
-        addRopeVertex(consumer, matrix, v3, uOffset, vEnd,   lightEnd,   normal);
-    }
-
-    public static void addRopeVertex(VertexConsumer consumer, Matrix4f matrix,
-                                     Vector3d pos, float u, float v,
-                                     int light, Vector3d normal) {
-        addRopeVertex(consumer, matrix, pos, u, v, light, normal, 255);
-    }
-
-    public static void addRopeVertex(VertexConsumer consumer, Matrix4f matrix,
-                                     Vector3d pos, float u, float v,
-                                     int light, Vector3d normal, int alpha) {
-        float clampedU = Math.max(0.0f, Math.min(1.0f, u));
-        consumer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
-                .color(255, 255, 255, alpha)
-                .uv(clampedU, v)
-                .overlayCoords(0)
-                .uv2(light)
-                .normal((float) normal.x, (float) normal.y, (float) normal.z)
-                .endVertex();
+    public static void vertex(VertexConsumer c, Matrix4f m, Matrix3f nm, double x, double y, double z, int argb, float u, float v, int light, double nx, double ny, double nz) {
+        c.vertex(m, (float) x, (float) y, (float) z).color((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >>> 24) & 0xFF).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nm, (float) nx, (float) ny, (float) nz).endVertex();
     }
 }

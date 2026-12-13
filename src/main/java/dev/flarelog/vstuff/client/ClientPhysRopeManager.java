@@ -1,13 +1,19 @@
 package dev.flarelog.vstuff.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.datafixers.util.Pair;
+import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
+import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
+import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
+import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
+import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
+import dev.flarelog.vstuff.internal.rendering.RopePath;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.phys.Vec3;
@@ -15,140 +21,125 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
-import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
-import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
-import dev.flarelog.vstuff.internal.rendering.RopeRenderContext;
-import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
-import dev.flarelog.vstuff.internal.utility.RopeRenderUtils;
-import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static dev.flarelog.vstuff.internal.utility.RopeRenderUtils.MAX_PIECE_LENGTH;
+
 public class ClientPhysRopeManager {
+
     @Getter
     private static final Map<Integer, ClientPhysRope> clientConstraints = new ConcurrentHashMap<>();
-    private static final Map<Integer, Pair<Vector3d,Vector3d>> prevStartEndRelativeVectors = new ConcurrentHashMap<>();
 
-    public static void addClientConstraint(Integer id, Vector3d pos0, Vector3d pos1, List<RopeSegment> segments, ResourceKey<RopeStyle> style, RopeType type) {
+    /**
+     * first frame normal from the prev frame
+     */
+    private static final Map<Integer, Vector3d> seedNormals = new ConcurrentHashMap<>();
+
+    private static final Map<RopeStyle, IRopeRenderer> renderers = new ConcurrentHashMap<>();
+
+    /**
+     * Borked rope list. They get coal for Christmas.
+     */
+    private static final Set<Integer> reportedErrors = ConcurrentHashMap.newKeySet();
+
+    public static void addClientConstraint(Integer id, LocalPosAndBodyId pos0, LocalPosAndBodyId pos1, List<RopeSegment> segments, ResourceKey<RopeStyle> style, RopeType type) {
         clientConstraints.put(id, new ClientPhysRope(id, pos0, pos1, segments, style, type));
     }
 
     public static void removeClientConstraint(Integer constraintId) {
         if (constraintId == null) return;
         clientConstraints.remove(constraintId);
+        seedNormals.remove(constraintId);
+        reportedErrors.remove(constraintId);
     }
 
     public static void clearAllClientConstraints() {
         clientConstraints.clear();
+        seedNormals.clear();
+        reportedErrors.clear();
+        renderers.clear();
     }
 
-    @Mod.EventBusSubscriber(modid = "vstuff", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    private static @Nullable RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
+        Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
+        return registry.get(styleKey);
+    }
+
+    @Mod.EventBusSubscriber(modid = VStuff.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static class Renderer {
 
         @SubscribeEvent
         public static void onRenderLevel(RenderLevelStageEvent event) {
             if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
 
-            try {
-                Minecraft mc = Minecraft.getInstance();
-                ClientLevel level = mc.level;
-                if (level == null) return;
+            Minecraft mc = Minecraft.getInstance();
+            ClientLevel level = mc.level;
+            if (level == null) return;
 
-                PoseStack poseStack = event.getPoseStack();
-                MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-                Vec3 cameraPos = event.getCamera().getPosition();
-                float partialTick = event.getPartialTick();
+            PoseStack poseStack = event.getPoseStack();
+            MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+            Vec3 camera = event.getCamera().getPosition();
 
-                boolean renderedAny = false;
+            double maxDistance = mc.options.renderDistance().get() * 16d;
+            double maxDistanceSq = maxDistance * maxDistance;
 
-                for (Map.Entry<Integer, ClientPhysRope> entry : getClientConstraints().entrySet()) {
-                    try {
-                        boolean rendered = renderClientRope(level,
-                                poseStack, bufferSource, entry.getValue(),
-                                cameraPos, partialTick, entry.getKey()
-                        );
-                        if (rendered) renderedAny = true;
-                    } catch (Exception e) {
-                        VStuff.LOGGER.error("Error occurred rendering rope {}: {}", entry.getKey(), e.getMessage());
-                        e.printStackTrace();
+            Set<RenderType> used = new HashSet<>();
+            for (ClientPhysRope rope : clientConstraints.values()) {
+                try {
+                    RenderType type = renderRope(level, poseStack, buffers, rope, camera, maxDistanceSq);
+                    if (type != null) used.add(type);
+                } catch (Exception e) {
+                    if (reportedErrors.add(rope.id())) {
+                        VStuff.LOGGER.error("Error rendering rope {}", rope.id(), e);
                     }
                 }
-
-                if (renderedAny) {
-                    bufferSource.endBatch();
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
             }
+
+            for (RenderType type : used) buffers.endBatch(type);
         }
 
-
-        private static boolean renderClientRope(ClientLevel level, PoseStack poseStack, MultiBufferSource bufferSource,
-                                                ClientPhysRope rope, Vec3 cameraPos, float partialTick, int ropeId) {
-            if (!level.isClientSide) return false;
+        /**
+         * @return the render type used, or null if the rope was skipped
+         */
+        private static @Nullable RenderType renderRope(ClientLevel level, PoseStack poseStack, MultiBufferSource buffers, ClientPhysRope rope, Vec3 camera, double maxDistanceSq) {
+            List<RopeSegment> segments = rope.segments();
+            if (segments.isEmpty()) return null;
 
             RopeStyle style = getClientStyle(level, rope.styleKey());
-            if (style == null) return false;
+            if (style == null) return null;
+            IRopeRenderer renderer = renderers.computeIfAbsent(style, RopeStyle::createRenderer);
+            if (renderer == null) return null;
 
-            IRopeRenderer renderer = style.createRenderer();
-            if (renderer == null) return false;
-
-            for (RopeSegment seg : rope.segments()) {
-
-                Vector3d startPos = seg.getRenderPos0(level);
-                Vector3d endPos = seg.getRenderPos1(level);
-
-                if (VSGameUtilsKt.isBlockInShipyard(level, startPos.x, startPos.y, startPos.z)) return false;
-                if (VSGameUtilsKt.isBlockInShipyard(level, endPos.x, endPos.y, endPos.z)) return false;
-
-                Vector3d startRelative = new Vector3d(startPos.x - cameraPos.x, startPos.y - cameraPos.y, startPos.z - cameraPos.z);
-                Vector3d endRelative = new Vector3d(endPos.x - cameraPos.x, endPos.y - cameraPos.y, endPos.z - cameraPos.z);
-
-                int renderChunks = Minecraft.getInstance().options.renderDistance().get();
-                double maxRenderDistSq = (renderChunks * 16d) * (renderChunks * 16d);
-                if (startRelative.lengthSquared() > maxRenderDistSq && endRelative.lengthSquared() > maxRenderDistSq) return false;
-
-                if (startRelative.distance(endRelative) < 0.1) return false;
-
-                double actualLength = startPos.distance(endPos);
-
-                float stableGameTime = (level.getGameTime() + partialTick) / 20.0f;
-
-                float windOffset = RopeRenderUtils.computeWindOffset(stableGameTime);
-
-                Vector3d[] curve = RopeRenderUtils.computeCurve(startRelative, endRelative, 0, windOffset, stableGameTime);
-                int[] light = RopeRenderUtils.computeLighting(curve, level, cameraPos);
-
-                Pair<Vector3d, Vector3d> prevStartRelativeAndEndRelative = prevStartEndRelativeVectors
-                        .computeIfAbsent(ropeId, (id) -> new Pair<>(startRelative, endRelative));
-
-                RopeRenderContext ctx = new RopeRenderContext(
-                        startRelative, endRelative,
-                        prevStartRelativeAndEndRelative.getFirst(), prevStartRelativeAndEndRelative.getSecond(),
-                        actualLength, partialTick, level,
-                        BlockPos.containing(startPos.x, startPos.y, startPos.z),
-                        BlockPos.containing(endPos.x, endPos.y, endPos.z)
-                );
-
-                prevStartEndRelativeVectors.put(ropeId, new Pair<>(startRelative, endRelative));
-
-                poseStack.pushPose();
-                renderer.render(ctx, poseStack, bufferSource, curve, light);
-                poseStack.popPose();
+            List<Vector3d> points = new ArrayList<>(segments.size() + 1);
+            Vector3d first = segments.get(0).getRenderPos0(level);
+            if (first == null) return null;
+            points.add(first);
+            for (RopeSegment segment : segments) {
+                Vector3d point = segment.getRenderPos1(level);
+                if (point == null) return null;
+                points.add(point);
             }
 
-            return true;
+            boolean inRange = false;
+            for (Vector3d p : points) {
+                if (VSGameUtilsKt.isBlockInShipyard(level, p.x, p.y, p.z)) return null;
+                if (camera.distanceToSqr(p.x, p.y, p.z) <= maxDistanceSq) inRange = true;
+            }
+            if (!inRange) return null;
+
+            RopePath path = RopePath.build(points, camera, level, seedNormals.get(rope.id()), MAX_PIECE_LENGTH);
+            if (path == null) return null;
+            seedNormals.put(rope.id(), path.normal[0]);
+
+            poseStack.pushPose();
+            renderer.render(path, poseStack, buffers);
+            poseStack.popPose();
+            return renderer.getRenderType();
         }
-    }
-
-    private static RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
-        Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
-
-        return registry.get(styleKey);
     }
 }

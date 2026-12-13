@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import net.minecraft.client.multiplayer.ClientLevel;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.bodies.ClientVsBody;
 import org.valkyrienskies.core.internal.joints.VSJoint;
@@ -26,21 +27,21 @@ public class RopeSegment {
 
     @Setter private CopyOnWriteArrayList<Either<Integer, VSJoint>> joints = new CopyOnWriteArrayList<>();
 
-    public Vector3d getRenderPos0(ClientLevel level) {
+    public @Nullable Vector3d getRenderPos0(ClientLevel level) {
         return getRenderPos(level, pos0.id(), pos0.pos());
     }
 
-    public Vector3d getRenderPos1(ClientLevel level) {
+    public @Nullable Vector3d getRenderPos1(ClientLevel level) {
         return getRenderPos(level, pos1.id(), pos1.pos());
     }
 
-    private Vector3d getRenderPos(ClientLevel level, Long id, Vector3d pos) {
+    private @Nullable Vector3d getRenderPos(ClientLevel level, Long id, Vector3d pos) {
         if (id == null) return pos; // ground body
 
         VsiClientShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld(level);
 
         ClientVsBody shipOrBody = shipWorld.getAllBodies().getById(id);
-        if (shipOrBody == null) return pos;
+        if (shipOrBody == null) return null;
 
         return new Vector3d(shipOrBody.getRenderTransform().getToWorld().transformPosition(new Vector3d(pos)));
     }

@@ -1,6 +1,9 @@
 package dev.flarelog.vstuff.client.renderers;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.flarelog.vstuff.internal.rendering.RopePath;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
@@ -10,39 +13,36 @@ public final class RopeKnotRenderer {
 
     private static final float KNOT_SIZE_MULTIPLIER = 1.5f;
 
-    private RopeKnotRenderer() {}
+    private RopeKnotRenderer() {
+    }
 
-    public static void renderKnot(VertexConsumer consumer, Matrix4f matrix,
-                                  Vector3d center, int light,
-                                  Vector3d direction, Vector3d up, Vector3d right) {
-
+    public static void renderKnot(VertexConsumer c, PoseStack.Pose pose, RopePath path, int index) {
         double h = getRopeWidth() * KNOT_SIZE_MULTIPLIER * 0.5;
+        Vector3d o = path.pos[index], t = path.tangent[index], n = path.normal[index], b = path.binormal[index];
+        int light = path.light[index];
+        Matrix4f m = pose.pose();
+        Matrix3f nm = pose.normal();
 
-        Vector3d rScaled = new Vector3d(right).mul(h);
-        Vector3d uScaled = new Vector3d(up).mul(h);
-        Vector3d dScaled = new Vector3d(direction).mul(h);
+        face(c, m, nm, o, b, t, n, h, light);                         // +binormal
+        face(c, m, nm, o, neg(b), n, t, h, light);                    // -binormal
+        face(c, m, nm, o, n, b, t, h, light);                         // +normal
+        face(c, m, nm, o, neg(n), t, b, h, light);                    // -normal
+        face(c, m, nm, o, t, n, b, h, light);                         // +tangent
+        face(c, m, nm, o, neg(t), b, n, h, light);                    // -tangent
+    }
 
-        Vector3d ppp = new Vector3d(center).add(rScaled).add(uScaled).add(dScaled);
-        Vector3d ppn = new Vector3d(center).add(rScaled).add(uScaled).sub(dScaled);
-        Vector3d pnp = new Vector3d(center).add(rScaled).sub(uScaled).add(dScaled);
-        Vector3d pnn = new Vector3d(center).add(rScaled).sub(uScaled).sub(dScaled);
-        Vector3d npp = new Vector3d(center).sub(rScaled).add(uScaled).add(dScaled);
-        Vector3d npn = new Vector3d(center).sub(rScaled).add(uScaled).sub(dScaled);
-        Vector3d nnp = new Vector3d(center).sub(rScaled).sub(uScaled).add(dScaled);
-        Vector3d nnn = new Vector3d(center).sub(rScaled).sub(uScaled).sub(dScaled);
+    private static void face(VertexConsumer c, Matrix4f m, Matrix3f nm, Vector3d o, Vector3d x, Vector3d u, Vector3d v, double h, int light) {
+        corner(c, m, nm, o, x, u, v, -1, -1, h, 0f, 0f, light);
+        corner(c, m, nm, o, x, u, v, 1, -1, h, 1f, 0f, light);
+        corner(c, m, nm, o, x, u, v, 1, 1, h, 1f, 1f, light);
+        corner(c, m, nm, o, x, u, v, -1, 1, h, 0f, 1f, light);
+    }
 
-        Vector3d localUp    = up;
-        Vector3d localDown  = neg(up);
-        Vector3d localRight = right;
-        Vector3d localLeft  = neg(right);
-        Vector3d localFront = direction;
-        Vector3d localBack  = neg(direction);
+    private static Vector3d neg(Vector3d v) {
+        return new Vector3d(v).negate();
+    }
 
-        renderFace(consumer, matrix, npp, ppp, npn, ppn, 0f, 1f, light, light, localUp);
-        renderFace(consumer, matrix, nnp, pnp, nnn, pnn, 0f, 1f, light, light, localDown);
-        renderFace(consumer, matrix, pnp, ppp, pnn, ppn, 0f, 1f, light, light, localRight);
-        renderFace(consumer, matrix, npp, nnp, npn, nnn, 0f, 1f, light, light, localLeft);
-        renderFace(consumer, matrix, nnp, pnp, npp, ppp, 0f, 1f, light, light, localFront);
-        renderFace(consumer, matrix, ppn, npn, pnn, nnn, 0f, 1f, light, light, localBack);
+    private static void corner(VertexConsumer c, Matrix4f m, Matrix3f nm, Vector3d o, Vector3d x, Vector3d u, Vector3d v, int su, int sv, double h, float tu, float tv, int light) {
+        vertex(c, m, nm, o.x + (x.x + su * u.x + sv * v.x) * h, o.y + (x.y + su * u.y + sv * v.y) * h, o.z + (x.z + su * u.z + sv * v.z) * h, WHITE, tu, tv, light, x.x, x.y, x.z);
     }
 }
