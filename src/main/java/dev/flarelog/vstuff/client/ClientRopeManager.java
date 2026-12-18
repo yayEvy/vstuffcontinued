@@ -2,7 +2,14 @@ package dev.flarelog.vstuff.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
-import dev.flarelog.vstuff.content.ropes.type.RopeType;
+import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.Rope;
+import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
+import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
+import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
+import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
+import dev.flarelog.vstuff.internal.rendering.RopeRenderContext;
+import dev.flarelog.vstuff.internal.utility.RopeRenderUtils;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -17,25 +24,17 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3d;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
-import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
-import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
-import dev.flarelog.vstuff.internal.rendering.RopeRenderContext;
-import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
-import dev.flarelog.vstuff.internal.utility.RopeRenderUtils;
-import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class ClientPhysRopeManager {
+public class ClientRopeManager {
     @Getter
-    private static final Map<Integer, ClientPhysRope> clientConstraints = new ConcurrentHashMap<>();
-    private static final Map<Integer, Pair<Vector3d,Vector3d>> prevStartEndRelativeVectors = new ConcurrentHashMap<>();
+    private static final Map<Integer, Rope> clientConstraints = new ConcurrentHashMap<>();
+    private static final Map<Integer, Pair<Vector3d, Vector3d>> prevStartEndRelativeVectors = new ConcurrentHashMap<>();
 
-    public static void addClientConstraint(Integer id, Vector3d pos0, Vector3d pos1, List<RopeSegment> segments, ResourceKey<RopeStyle> style, RopeType type) {
-        clientConstraints.put(id, new ClientPhysRope(id, pos0, pos1, segments, style, type));
+    public static void addClientConstraint(Integer id, Rope rope) {
+        clientConstraints.put(id, rope);
     }
 
     public static void removeClientConstraint(Integer constraintId) {
@@ -47,7 +46,13 @@ public class ClientPhysRopeManager {
         clientConstraints.clear();
     }
 
-    @Mod.EventBusSubscriber(modid = "vstuff", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    private static RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
+        Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
+
+        return registry.get(styleKey);
+    }
+
+    @Mod.EventBusSubscriber(modid = VStuff.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static class Renderer {
 
         @SubscribeEvent
@@ -66,7 +71,7 @@ public class ClientPhysRopeManager {
 
                 boolean renderedAny = false;
 
-                for (Map.Entry<Integer, ClientPhysRope> entry : getClientConstraints().entrySet()) {
+                for (Map.Entry<Integer, Rope> entry : getClientConstraints().entrySet()) {
                     try {
                         boolean rendered = renderClientRope(level,
                                 poseStack, bufferSource, entry.getValue(),
@@ -74,8 +79,7 @@ public class ClientPhysRopeManager {
                         );
                         if (rendered) renderedAny = true;
                     } catch (Exception e) {
-                        VStuff.LOGGER.error("Error occurred rendering rope {}: {}", entry.getKey(), e.getMessage());
-                        e.printStackTrace();
+                        VStuff.LOGGER.error("Error occurred rendering rope {}: {}", entry.getKey(), e.toString());
                     }
                 }
 
@@ -83,22 +87,22 @@ public class ClientPhysRopeManager {
                     bufferSource.endBatch();
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                VStuff.LOGGER.error("We are cooked vro: {}", e.toString());
             }
         }
 
 
         private static boolean renderClientRope(ClientLevel level, PoseStack poseStack, MultiBufferSource bufferSource,
-                                                ClientPhysRope rope, Vec3 cameraPos, float partialTick, int ropeId) {
+                                                Rope rope, Vec3 cameraPos, float partialTick, int ropeId) {
             if (!level.isClientSide) return false;
 
-            RopeStyle style = getClientStyle(level, rope.styleKey());
+            RopeStyle style = getClientStyle(level, rope.getStyleKey());
             if (style == null) return false;
 
             IRopeRenderer renderer = style.createRenderer();
             if (renderer == null) return false;
 
-            for (RopeSegment seg : rope.segments()) {
+            for (RopeSegment seg : rope.getSegments()) {
 
                 Vector3d startPos = seg.getRenderPos0(level);
                 Vector3d endPos = seg.getRenderPos1(level);
@@ -111,7 +115,8 @@ public class ClientPhysRopeManager {
 
                 int renderChunks = Minecraft.getInstance().options.renderDistance().get();
                 double maxRenderDistSq = (renderChunks * 16d) * (renderChunks * 16d);
-                if (startRelative.lengthSquared() > maxRenderDistSq && endRelative.lengthSquared() > maxRenderDistSq) return false;
+                if (startRelative.lengthSquared() > maxRenderDistSq && endRelative.lengthSquared() > maxRenderDistSq)
+                    return false;
 
                 if (startRelative.distance(endRelative) < 0.1) return false;
 
@@ -144,11 +149,5 @@ public class ClientPhysRopeManager {
 
             return true;
         }
-    }
-
-    private static RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
-        Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
-
-        return registry.get(styleKey);
     }
 }
