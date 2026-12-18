@@ -13,6 +13,7 @@ import dev.flarelog.vstuff.internal.utility.RopeUtil;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import org.apache.commons.jexl3.MapContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.joml.Matrix3d;
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
 
 public class RopeFactory {
 
+    public static final Vector3d REFERENCE_DIRECTION = new Vector3d(0, 1, 0); // for body
     // TODO: move ts into config maybe
     public static float SEGMENT_LENGTH = 0.8f;
     private static final float ANCHOR_OFFSET = 0.1f;
@@ -109,8 +111,10 @@ public class RopeFactory {
         int segmentCount = Math.max(1, (int) Math.round(totalDistance / SEGMENT_LENGTH));
         double spacing = totalDistance / segmentCount;
 
-        CopyOnWriteArrayList<RopeSegment> segments = createSegmentBodies(ctx, segmentCount, spawnStart, spawnEnd, type);
         JointValuesContext jointContext = JointValuesContext.create((float) (spacing * (1 + type.sag())), segmentCount, type.sag());
+
+        CopyOnWriteArrayList<RopeSegment> segments = createSegmentBodies(ctx, segmentCount, spawnStart, spawnEnd, type, jointContext);
+
         makeJoints(segments, type, jointContext);
 
         Rope physRope = new Rope(ctx.data0(), ctx.data1(), type, styleKey, segments, (float) (spacing * (1 + type.sag()) * segmentCount));
@@ -118,7 +122,7 @@ public class RopeFactory {
         RopeManager.get(level).queue(physRope, resultCallback);
     }
 
-    public static CopyOnWriteArrayList<RopeSegment> createSegmentBodies(RopeContext ctx, int segmentCount, Vector3d spawnStart, Vector3d spawnEnd, RopeType type) {
+    public static CopyOnWriteArrayList<RopeSegment> createSegmentBodies(RopeContext ctx, int segmentCount, Vector3d spawnStart, Vector3d spawnEnd, RopeType type, JointValuesContext jointContext) {
         CopyOnWriteArrayList<RopeSegment> segments = new CopyOnWriteArrayList<>();
         Vector3d step = new Vector3d(spawnEnd).sub(spawnStart).div(segmentCount);
 
@@ -127,7 +131,7 @@ public class RopeFactory {
 
         for (int i = 0; i < segmentCount - 1; i++) {
             Vector3d bodyPos = new Vector3d(spawnStart).add(new Vector3d(step).mul(i + 1));
-            ServerVsBody body = createBody(ctx.level, bodyPos, type);
+            ServerVsBody body = createBody(ctx.level, bodyPos, type, jointContext);
             if (body != null) {
                 Long id = body.getId();
                 Vector3d pos = new Vector3d();
@@ -144,8 +148,8 @@ public class RopeFactory {
         return segments;
     }
 
-    private static ServerVsBody createBody(ServerLevel level, Vector3d pos, RopeType type) {
-        VsBodyCreateData bodyCreateData = createRopeBodyData(level, pos, type);
+    private static ServerVsBody createBody(ServerLevel level, Vector3d pos, RopeType type, JointValuesContext jointContext) {
+        VsBodyCreateData bodyCreateData = createRopeBodyData(level, pos, type, jointContext);
 
         try {
             return VSGameUtilsKt.getShipObjectWorld(level).createBody(bodyCreateData);
@@ -155,15 +159,17 @@ public class RopeFactory {
         }
     }
 
-    private static VsBodyCreateData createRopeBodyData(ServerLevel level, Vector3d pos, RopeType type) {
+    private static VsBodyCreateData createRopeBodyData(ServerLevel level, Vector3d pos, RopeType type, JointValuesContext jointContext) {
         RopeType.BodyData data = type.bodyData();
 
-        BodyShapeData shapeData = data.getShape();
+        BodyShapeData shapeData = data.getShape(new MapContext(jointContext.toMap()));
+
+        Vector3d ori = data.orientation() == null ? REFERENCE_DIRECTION : data.orientation();
 
         return new VsBodyCreateData(
                 VSGameUtilsKt.getDimensionId(level),
                 new BodyInertiaDataImpl(shapeData.getAabb().center(new Vector3d()), data.mass(), new Matrix3d()),
-                new BodyKinematicsImpl(new Vector3d(), new Vector3d(), new BodyTransformImpl(new Vector3d(pos), new Quaterniond(), new Vector3d(1), new Vector3d())),
+                new BodyKinematicsImpl(new Vector3d(), new Vector3d(), new BodyTransformImpl(new Vector3d(pos), new Quaterniond().rotateTo(REFERENCE_DIRECTION, ori), new Vector3d(1), new Vector3d())),
                 shapeData,
                 false,
                 VsBodyDefaults.DEFAULT_COLLISION_MASK,
