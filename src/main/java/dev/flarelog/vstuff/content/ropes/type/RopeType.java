@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.RopeFactory;
 import dev.flarelog.vstuff.internal.utility.CodecUtil;
 import org.apache.commons.jexl3.JexlContext;
 import org.apache.commons.jexl3.MapContext;
@@ -64,8 +65,8 @@ public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJo
 
         ObjectMapper mapper = VStuff.getOrCreateMapper();
 
-        Vector3d offset0 = mapper.convertValue(tree.get("jointOffset0"), Vector3d.class);
-        Vector3d offset1 = mapper.convertValue(tree.get("jointOffset1"), Vector3d.class);
+        Vector3d offset0 = mapper.convertValue(tree.remove("jointOffset0"), Vector3d.class);
+        Vector3d offset1 = mapper.convertValue(tree.remove("jointOffset1"), Vector3d.class);
 
         if (offset0 != null && !offset0.equals(0, 0, 0)) {
             pose0 = new VSJointPose(pose0.getPos().add(offset0, new Vector3d()), pose0.getRot());
@@ -91,7 +92,7 @@ public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJo
         public static final Codec<BodyData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 CodecUtil.OBJECT_NODE.fieldOf("shape").forGetter(BodyData::shape),
                 Codec.DOUBLE.fieldOf("mass").forGetter(BodyData::mass),
-                CodecUtil.VECTOR3D.optionalFieldOf("orientation", new Vector3d()).forGetter(BodyData::orientation),
+                CodecUtil.VECTOR3D.optionalFieldOf("orientation", RopeFactory.REFERENCE_DIRECTION).forGetter(BodyData::orientation),
                 Codec.DOUBLE.optionalFieldOf("staticFriction", VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT).forGetter(BodyData::staticFriction),
                 Codec.DOUBLE.optionalFieldOf("dynamicFriction", VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT).forGetter(BodyData::dynamicFriction),
                 Codec.DOUBLE.optionalFieldOf("restitution", VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT).forGetter(BodyData::restitution)
