@@ -28,15 +28,8 @@ public class VStuffRopeTypes {
 
     public static void bootstrap(BootstapContext<RopeType> ctx) {
         register(ctx, "normal", RopeType.create(
-                        DistanceJointParams.builder()
-                                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
-                                .minDistance(0f)
-                                .maxDistance(Either.right("${maxDistance}"))
-                                .tolerance(JOINT_TOLERANCE)
-                                .compliance(JOINT_COMPLIANCE)
-                                .stiffness(JOINT_STIFFNESS)
-                                .damping(JOINT_DAMPING)
-                                .build(),
+                        joint().maxDistance(Either.right("${endLength}")).build(),
+                        joint().maxDistance(Either.right("${maxDistance}")).build(),
                         RopeType.BodyData.create(
                                 new SphereBodyShapeData(SEGMENT_RADIUS),
                                 SEGMENT_MASS,
@@ -50,34 +43,25 @@ public class VStuffRopeTypes {
                 )
         );
 
+
+        String halfS = "${spacing} / 2";
+        DynValVector3d tip = alongX(halfS);
+        DynValVector3d tail = alongX("-(" + halfS + ")");
+
         register(ctx, "test", RopeType.create(
-                        DistanceJointParams.builder()
-                                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
-                                .minDistance(0f)
-                                .maxDistance(Either.left(0.1f))
-                                .jointOffset0(
-                                        new DynValVector3d(
-                                                Either.left(0d),
-                                                Either.right("${maxDistance}/2 - 0.1"),
-                                                Either.left(0d)
-                                        )
-                                )
-                                .jointOffset1(
-                                        new DynValVector3d(
-                                                Either.left(0d),
-                                                Either.right("-${maxDistance}/2 + 0.1"),
-                                                Either.left(0d)
-                                        )
-                                )
-                                .tolerance(JOINT_TOLERANCE)
-                                .compliance(JOINT_COMPLIANCE)
-                                .stiffness(JOINT_STIFFNESS)
-                                .damping(JOINT_DAMPING)
+                        joint()
+                                .maxDistance(Either.right("${endLength} - " + halfS))
+                                .jointOffset1(tail)
+                                .build(),
+                        joint()
+                                .maxDistance(Either.right("${maxDistance} - ${spacing}"))
+                                .jointOffset0(tip)
+                                .jointOffset1(tail)
                                 .build(),
                         RopeType.BodyData.create(
-                                new CapsuleShapeParams(SEGMENT_RADIUS, Either.right("${maxDistance}/2")),
+                                new CapsuleShapeParams(SEGMENT_RADIUS, Either.right(halfS + " - " + SEGMENT_RADIUS)),
                                 SEGMENT_MASS,
-                                null,
+                                new Vector3d(1, 0, 0), // the capsule axis lies along the rope
                                 VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
                                 VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT,
                                 VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT
@@ -86,6 +70,20 @@ public class VStuffRopeTypes {
                         false
                 )
         );
+    }
+
+    private static DistanceJointParams.DistanceJointParamsBuilder joint() {
+        return DistanceJointParams.builder()
+                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
+                .minDistance(0f)
+                .tolerance(JOINT_TOLERANCE)
+                .compliance(JOINT_COMPLIANCE)
+                .stiffness(JOINT_STIFFNESS)
+                .damping(JOINT_DAMPING);
+    }
+
+    private static DynValVector3d alongX(String expression) {
+        return new DynValVector3d(Either.right(expression), Either.left(0d), Either.left(0d));
     }
 
     private static void register(BootstapContext<RopeType> ctx, String name, RopeType type) {

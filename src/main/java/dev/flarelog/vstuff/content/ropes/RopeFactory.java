@@ -1,11 +1,11 @@
 package dev.flarelog.vstuff.content.ropes;
 
 import com.mojang.datafixers.util.Either;
+import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
+import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.type.JointValuesContext;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
-import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
-import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
 import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
@@ -16,9 +16,8 @@ import net.minecraft.server.level.ServerLevel;
 import org.apache.commons.jexl3.MapContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.joml.Matrix3d;
-import org.joml.Quaterniond;
-import org.joml.Vector3d;
+import org.jetbrains.annotations.Nullable;
+import org.joml.*;
 import org.valkyrienskies.core.api.bodies.ServerVsBody;
 import org.valkyrienskies.core.api.bodies.VsBodyCreateData;
 import org.valkyrienskies.core.api.bodies.VsBodyDefaults;
@@ -29,6 +28,7 @@ import org.valkyrienskies.core.impl.game.bodies.BodyInertiaDataImpl;
 import org.valkyrienskies.core.internal.joints.VSJoint;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
+import java.lang.Math;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -36,12 +36,10 @@ import java.util.stream.Collectors;
 
 public class RopeFactory {
 
-    public static final Vector3d REFERENCE_DIRECTION = new Vector3d(0, 1, 0); // for body
+    public static final float ANCHOR_OFFSET = 0.1f;
+    public static final Logger LOGGER = LogManager.getLogger("VStuffRopeFactory");
     // TODO: move ts into config maybe
     public static float SEGMENT_LENGTH = 0.8f;
-    private static final float ANCHOR_OFFSET = 0.1f;
-
-    public static final Logger LOGGER = LogManager.getLogger("VStuffRopeFactory");
 
     public static void tryCreateRope(ServerLevel level, LocalPosAndBodyId data0, LocalPosAndBodyId data1, ResourceKey<RopeType> type, ResourceKey<RopeStyle> style, Consumer<RopeResult> resultCallback, ResourceLocation dimId) {
         if (!dimId.equals(level.dimension().location())) {
@@ -78,8 +76,8 @@ public class RopeFactory {
 
         if (actor1 != null) {
             if (!actor1.canAttach()) {
-                 resultCallback.accept(RopeResult.withMessage("message.rope.actor_connected"));
-                 return;
+                resultCallback.accept(RopeResult.withMessage("message.rope.actor_connected"));
+                return;
             }
         }
 
@@ -109,15 +107,23 @@ public class RopeFactory {
 
         double totalDistance = spawnStart.distance(spawnEnd);
         int segmentCount = Math.max(1, (int) Math.round(totalDistance / SEGMENT_LENGTH));
-        double spacing = totalDistance / segmentCount;
+        float spacing = (float) (totalDistance / segmentCount);
 
-        JointValuesContext jointContext = JointValuesContext.create((float) (spacing * (1 + type.sag())), segmentCount, type.sag());
+        JointValuesContext jointContext = JointValuesContext.of(spacing, segmentCount, type.sag(), defaultEndLength(spacing, type.sag()));
 
-        CopyOnWriteArrayList<RopeSegment> segments = createSegmentBodies(ctx, segmentCount, spawnStart, spawnEnd, type, jointContext);
+        CopyOnWriteArrayList<RopeSegment> segments;
+        try {
+            segments = createSegmentBodies(ctx, segmentCount, spawnStart, spawnEnd, type, jointContext);
+        } catch (Exception e) {
+            LOGGER.error("Could not create rope: {}", e.getMessage());
+            resultCallback.accept(RopeResult.withMessage("message.rope.fail_unknown"));
+            return;
+        }
 
         makeJoints(segments, type, jointContext);
 
-        Rope physRope = new Rope(ctx.data0(), ctx.data1(), type, styleKey, segments, (float) (spacing * (1 + type.sag()) * segmentCount));
+        Rope physRope = new Rope(ctx.data0(), ctx.data1(), type, styleKey, segments,
+                jointContext.maxDistance() * segmentCount, spacing);
 
         RopeManager.get(level).queue(physRope, resultCallback);
     }
@@ -126,12 +132,16 @@ public class RopeFactory {
         CopyOnWriteArrayList<RopeSegment> segments = new CopyOnWriteArrayList<>();
         Vector3d step = new Vector3d(spawnEnd).sub(spawnStart).div(segmentCount);
 
+        // Same shape and rotation for every body. A bad shape throws here, before any body exists to leak.
+        BodyShapeData shape = type.bodyData().getShape(new MapContext(jointContext.toMap()));
+        Quaterniond rotation = bodyRotation(type, new Vector3d(step).normalize());
+
         Long lastId = ctx.data0.id();
         Vector3d lastPos = ctx.data0.pos();
 
         for (int i = 0; i < segmentCount - 1; i++) {
             Vector3d bodyPos = new Vector3d(spawnStart).add(new Vector3d(step).mul(i + 1));
-            ServerVsBody body = createBody(ctx.level, bodyPos, type, jointContext);
+            ServerVsBody body = createSegmentBody(ctx.level, bodyPos, type, shape, rotation, new Vector3d());
             if (body != null) {
                 Long id = body.getId();
                 Vector3d pos = new Vector3d();
@@ -148,37 +158,6 @@ public class RopeFactory {
         return segments;
     }
 
-    private static ServerVsBody createBody(ServerLevel level, Vector3d pos, RopeType type, JointValuesContext jointContext) {
-        VsBodyCreateData bodyCreateData = createRopeBodyData(level, pos, type, jointContext);
-
-        try {
-            return VSGameUtilsKt.getShipObjectWorld(level).createBody(bodyCreateData);
-        } catch (Exception e) {
-            LOGGER.error("Failed to create segment body at {}: {}", pos, e.getMessage());
-            return null;
-        }
-    }
-
-    private static VsBodyCreateData createRopeBodyData(ServerLevel level, Vector3d pos, RopeType type, JointValuesContext jointContext) {
-        RopeType.BodyData data = type.bodyData();
-
-        BodyShapeData shapeData = data.getShape(new MapContext(jointContext.toMap()));
-
-        Vector3d ori = data.orientation() == null ? REFERENCE_DIRECTION : data.orientation();
-
-        return new VsBodyCreateData(
-                VSGameUtilsKt.getDimensionId(level),
-                new BodyInertiaDataImpl(shapeData.getAabb().center(new Vector3d()), data.mass(), new Matrix3d()),
-                new BodyKinematicsImpl(new Vector3d(), new Vector3d(), new BodyTransformImpl(new Vector3d(pos), new Quaterniond().rotateTo(REFERENCE_DIRECTION, ori), new Vector3d(1), new Vector3d())),
-                shapeData,
-                false,
-                VsBodyDefaults.DEFAULT_COLLISION_MASK,
-                data.staticFriction(),
-                data.dynamicFriction(),
-                data.restitution()
-        );
-    }
-
     private static void makeJoints(List<RopeSegment> segments, RopeType type, JointValuesContext jointContext) {
         if (type == null) {
             throw new RuntimeException("WTF NULL ROPE TYPE??!!??? MEOW!! MEOW!! MEOW!!");
@@ -190,11 +169,39 @@ public class RopeFactory {
             RopeSegment segment = segments.get(seg);
             boolean end = seg == 0 || seg == n - 1;
             segment.joints(
-                    RopeUtil.buildJoints(type,segment, end, jointContext)
-                    .stream().map(Either::<Integer,VSJoint>right)
-                    .collect(Collectors.toCollection(CopyOnWriteArrayList::new))
+                    RopeUtil.buildJoints(type, segment, seg, n, jointContext)
+                            .stream().map(Either::<Integer,VSJoint>right)
+                            .collect(Collectors.toCollection(CopyOnWriteArrayList::new))
             );
         }
+    }
+
+    /**
+     * Creates one rope body. Returns null and logs if VS refuses it.
+     */
+    public static @Nullable ServerVsBody createSegmentBody(ServerLevel level, Vector3dc pos, RopeType type, BodyShapeData shape, Quaterniondc rotation, Vector3dc velocity) {
+        try {
+            return VSGameUtilsKt.getShipObjectWorld(level).createBody(createBodyData(level, pos, type, shape, rotation, velocity));
+        } catch (Exception e) {
+            LOGGER.error("Failed to create segment body at {}: {}", pos, e.getMessage());
+            return null;
+        }
+    }
+
+    private static VsBodyCreateData createBodyData(ServerLevel level, Vector3dc pos, RopeType type, BodyShapeData shape, Quaterniondc rotation, Vector3dc velocity) {
+        RopeType.BodyData data = type.bodyData();
+
+        return new VsBodyCreateData(
+                VSGameUtilsKt.getDimensionId(level),
+                new BodyInertiaDataImpl(shape.getAabb().center(new Vector3d()), data.mass(), new Matrix3d()),
+                new BodyKinematicsImpl(new Vector3d(velocity), new Vector3d(), new BodyTransformImpl(new Vector3d(pos), new Quaterniond(rotation), new Vector3d(1), new Vector3d())),
+                shape,
+                false,
+                VsBodyDefaults.DEFAULT_COLLISION_MASK,
+                data.staticFriction(),
+                data.dynamicFriction(),
+                data.restitution()
+        );
     }
 
     public static void removeAndCleanupRope(Integer ropeId, ServerLevel level) {
@@ -207,7 +214,19 @@ public class RopeFactory {
         rope.cleanup(level);
     }
 
-    public record RopeContext(ServerLevel level, LocalPosAndBodyId data0, LocalPosAndBodyId data1) {}
+    public static float defaultEndLength(float spacing, double sag) {
+        return ANCHOR_OFFSET + (float) (spacing * (1 + sag));
+    }
+
+    /**
+     * Rotat body so it point along rope
+     */
+    public static Quaterniond bodyRotation(RopeType type, Vector3dc towardEnd1) {
+        return new Quaterniond().rotateTo(type.bodyData().orientation(), towardEnd1);
+    }
+
+    public record RopeContext(ServerLevel level, LocalPosAndBodyId data0, LocalPosAndBodyId data1) {
+    }
 
 
 }

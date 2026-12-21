@@ -155,17 +155,30 @@ public class RopeUtil {
     }
 
     public static void updateSegmentJoints(VsiPhysLevel level, RopeSegment s, List<VSJoint> joints) {
-        for (int k = 0; k < joints.size(); k++) {
+        int count = Math.min(joints.size(), s.joints().size());
+        for (int k = 0; k < count; k++) {
             level.updateJoint(s.joints().get(k).orThrow(), joints.get(k));
         }
     }
 
-    public static List<VSJoint> buildJoints(RopeType type, RopeSegment s, boolean end, JointValuesContext ctx) {
+    /**
+     * @param index seg index
+     * @param count total segments
+     */
+    public static List<VSJoint> buildJoints(RopeType type, RopeSegment s, int index, int count, JointValuesContext ctx) {
+        boolean first = index == 0;          // pos0 is the start anchor
+        boolean last = index == count - 1;   // pos1 is the end anchor
         VSJointPose p0 = new VSJointPose(s.pos0().pos(), new Quaterniond());
         VSJointPose p1 = new VSJointPose(s.pos1().pos(), new Quaterniond());
-        List<VSJoint> raw = end
-                ? type.getEndJointsWith(s.pos0().id(), p0, s.pos1().id(), p1, ctx)
-                : type.getConnectingJointsWith(s.pos0().id(), p0, s.pos1().id(), p1, ctx);
+
+        List<VSJoint> raw;
+        if (first) {
+            raw = type.getEndJointsWith(s.pos0().id(), p0, s.pos1().id(), p1, ctx, false, last);
+        } else if (last) {
+            raw = type.getEndJointsWith(s.pos1().id(), p1, s.pos0().id(), p0, ctx, true, false);
+        } else {
+            raw = type.getConnectingJointsWith(s.pos0().id(), p0, s.pos1().id(), p1, ctx);
+        }
         return raw.stream().map(VSJoint::serialized).toList();
     }
 }
