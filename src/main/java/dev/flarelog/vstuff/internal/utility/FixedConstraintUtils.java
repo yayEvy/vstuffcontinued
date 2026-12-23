@@ -91,7 +91,6 @@ public class FixedConstraintUtils {
         @Nullable VSFixedJoint oldJoint = getJointFromData(nailToJoints.get(nail).getJointData());
         Long id0 = oldJoint != null ? oldJoint.getShipId0() : null;
 
-        nail.rotation = nail.rotation + 15.0;
 
         if (id0 != null){
             newJoint = new VSFixedJoint(

@@ -72,23 +72,27 @@ public class NailBlock extends DirectionalBlock implements IWrenchable  {
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
 
-            Nail nailButNotCool = Nail.nowBoyWhatDidISayAboutManHandlingThemThereNails(context.getClickedPos());
-            Nail nail = Nail.grabById(nailButNotCool.id);
+        Nail nailButNotCool = Nail.nowBoyWhatDidISayAboutManHandlingThemThereNails(context.getClickedPos());
+        Nail nail = Nail.grabById(nailButNotCool.id);
 
             if (context.getLevel().isClientSide) {
+
 
                 if (nail == null) return IWrenchable.super.onWrenched(state, context);
 
 
-                if (nail.rotation + 15 > 360) nail.rotation = 0.0;
+                if (nail.rotation + 1 > 360) nail.rotation = 0.0;
 
-                nail.rotation += 15;
-            }
+                nail.rotation += .1;
+                System.out.println("rot: " + nail.rotation);
+
 
             context.getPlayer().displayClientMessage(Component.literal("Rotation updated to " + nail.rotation + " degrees").withStyle(ChatFormatting.GREEN), true);
 
-            updateFixedConstraintRotation(context.getLevel(), nail);
 
+    }
+        System.out.println("CTX: " + context.getLevel());
+        updateFixedConstraintRotation(context.getLevel(), nail);
         return IWrenchable.super.onWrenched(state, context);
     }
 
