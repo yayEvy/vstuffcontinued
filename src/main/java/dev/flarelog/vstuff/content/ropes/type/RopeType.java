@@ -16,17 +16,18 @@ import java.util.List;
 import java.util.function.Function;
 
 @SuppressWarnings("unused")
-public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJoints, BodyData bodyData, boolean selfCollision) {
+public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJoints, BodyData bodyData, double sag, boolean selfCollision) {
 
-    public static RopeType create(Object joint, BodyData bodyData, boolean selfCollision) {
-        return create(joint, joint, bodyData, selfCollision);
+    public static RopeType create(Object joint, BodyData bodyData, double sag, boolean selfCollision) {
+        return create(joint, joint, bodyData, sag, selfCollision);
     }
 
-    public static RopeType create(Object endJoint, Object connectingJoint, BodyData bodyData, boolean selfCollision) {
+    public static RopeType create(Object endJoint, Object connectingJoint, BodyData bodyData, double sag, boolean selfCollision) {
         return new RopeType(
                 List.of(VStuff.getOrCreateMapper().valueToTree(endJoint)),
                 List.of(VStuff.getOrCreateMapper().valueToTree(connectingJoint)),
                 bodyData,
+                sag,
                 selfCollision
         );
     }
@@ -37,6 +38,7 @@ public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJo
             CodecUtil.OBJECT_NODE.comapFlatMap(RopeType::validateJoint, Function.identity())
                     .listOf().fieldOf("connectingJoints").forGetter(RopeType::connectingJoints),
             BodyData.CODEC.fieldOf("bodyData").forGetter(RopeType::bodyData),
+            Codec.DOUBLE.fieldOf("sag").forGetter(RopeType::sag),
             Codec.BOOL.fieldOf("selfCollision").forGetter(RopeType::selfCollision)
     ).apply(instance, RopeType::new));
 

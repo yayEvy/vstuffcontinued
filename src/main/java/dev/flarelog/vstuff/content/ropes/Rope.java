@@ -172,7 +172,7 @@ public class Rope {
 
         this.setLengthDirty(false);
         int n = this.segments.size();
-        JointValuesContext ctx = JointValuesContext.create(length / n, n);
+        JointValuesContext ctx = JointValuesContext.create(length / n, n, this.type.sag());
 
         for (int i = 0; i < n; i++) {
             RopeSegment s = segments.get(i);

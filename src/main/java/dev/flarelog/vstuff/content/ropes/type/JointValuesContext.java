@@ -1,22 +1,22 @@
 package dev.flarelog.vstuff.content.ropes.type;
 
-import dev.flarelog.vstuff.content.ropes.RopeFactory;
+import dev.flarelog.vstuff.content.ropes.VStuffRopeTypes;
 
 import java.util.Map;
 
 /**
- * @param maxDistance It is spacing * (1 + SAG_FACTOR) where spacing is the gap between the bodies and sag factor is as given in {@link RopeFactory#SAG_FACTOR}
+ * @param maxDistance It is spacing * (1 + SAG_FACTOR) where spacing is the gap between the bodies and sag factor is taken from {@link RopeType#sag()}
  * @param segments Number of segments in the rope
- * @param sag Value from {@link RopeFactory#SAG_FACTOR}
+ * @param sag Sag factor of the rope type
  */
 public record JointValuesContext(float maxDistance, int segments, double sag) {
-    public static final JointValuesContext SAMPLE = create(1,  1);
+    public static final JointValuesContext SAMPLE = create(1,  1, VStuffRopeTypes.SAG_FACTOR);
 
-    public static JointValuesContext create(float maxDistance, int segments) {
+    public static JointValuesContext create(float maxDistance, int segments, double sag) {
         return new JointValuesContext(
                 maxDistance,
                 segments,
-                RopeFactory.SAG_FACTOR
+                sag
         );
     }
 

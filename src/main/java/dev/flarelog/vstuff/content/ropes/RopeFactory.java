@@ -26,20 +26,18 @@ import org.valkyrienskies.core.impl.bodies.properties.BodyKinematicsImpl;
 import org.valkyrienskies.core.impl.bodies.properties.BodyTransformImpl;
 import org.valkyrienskies.core.impl.game.bodies.BodyInertiaDataImpl;
 import org.valkyrienskies.core.internal.joints.VSJoint;
-import org.valkyrienskies.core.internal.joints.VSJointPose;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public class RopeFactory {
 
+    // TODO: move ts into config maybe
     public static float SEGMENT_LENGTH = 0.8f;
     private static final float ANCHOR_OFFSET = 0.1f;
-    public static double SAG_FACTOR = 0.08; // higher = more sag
 
     public static final Logger LOGGER = LogManager.getLogger("VStuffRopeFactory");
 
@@ -112,10 +110,10 @@ public class RopeFactory {
         double spacing = totalDistance / segmentCount;
 
         CopyOnWriteArrayList<RopeSegment> segments = createSegmentBodies(ctx, segmentCount, spawnStart, spawnEnd, type);
-        JointValuesContext jointContext = JointValuesContext.create((float) (spacing * (1 + SAG_FACTOR)), segmentCount);
+        JointValuesContext jointContext = JointValuesContext.create((float) (spacing * (1 + type.sag())), segmentCount, type.sag());
         makeJoints(segments, type, jointContext);
 
-        Rope physRope = new Rope(ctx.data0(), ctx.data1(), type, styleKey, segments, (float) (spacing * (1 + SAG_FACTOR) * segmentCount));
+        Rope physRope = new Rope(ctx.data0(), ctx.data1(), type, styleKey, segments, (float) (spacing * (1 + type.sag()) * segmentCount));
 
         RopeManager.get(level).queue(physRope, resultCallback);
     }

@@ -12,6 +12,7 @@ import org.valkyrienskies.core.api.bodies.shape.SphereBodyShapeData;
 import org.valkyrienskies.core.internal.joints.VSJointMaxForceTorque;
 
 public class VStuffRopeTypes {
+    // default stuff
     public static double JOINT_COMPLIANCE = 1e4f;
     public static Float JOINT_TOLERANCE = 1e3f;
     public static Float JOINT_STIFFNESS = 1e7f;
@@ -19,26 +20,28 @@ public class VStuffRopeTypes {
     public static float JOINT_MAX_FORCE_TORQUE = 1e1f;
     public static double SEGMENT_RADIUS = 0.125;
     public static double SEGMENT_MASS = 50;
+    public static double SAG_FACTOR = 0.08; // higher = more sag
 
     public static void bootstrap(BootstapContext<RopeType> ctx) {
         register(ctx, "normal", RopeType.create(
-                DistanceJointParams.builder()
-                        .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
-                        .minDistance(0f)
-                        .maxDistance(Either.right("${maxDistance}"))
-                        .tolerance(JOINT_TOLERANCE)
-                        .compliance(JOINT_COMPLIANCE)
-                        .stiffness(JOINT_STIFFNESS)
-                        .damping(JOINT_DAMPING)
-                        .build(),
-                RopeType.BodyData.create(
-                        new SphereBodyShapeData(SEGMENT_RADIUS),
-                        SEGMENT_MASS,
-                        VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
-                        VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT,
-                        VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT
-                ),
-                false
+                        DistanceJointParams.builder()
+                                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
+                                .minDistance(0f)
+                                .maxDistance(Either.right("${maxDistance}"))
+                                .tolerance(JOINT_TOLERANCE)
+                                .compliance(JOINT_COMPLIANCE)
+                                .stiffness(JOINT_STIFFNESS)
+                                .damping(JOINT_DAMPING)
+                                .build(),
+                        RopeType.BodyData.create(
+                                new SphereBodyShapeData(SEGMENT_RADIUS),
+                                SEGMENT_MASS,
+                                VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
+                                VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT,
+                                VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT
+                        ),
+                        SAG_FACTOR,
+                        false
                 )
         );
     }

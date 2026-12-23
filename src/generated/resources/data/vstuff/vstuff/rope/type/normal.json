@@ -36,5 +36,6 @@
       "tolerance": 1000
     }
   ],
+  "sag": 0.08,
   "selfCollision": false
 }
