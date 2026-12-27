@@ -43,22 +43,20 @@ public class VStuffRopeTypes {
         );
 
 
-        String halfS = "${spacing} / 2";
-        DynValVector3d tip = alongX(halfS);
-        DynValVector3d tail = alongX("-(" + halfS + ")");
+        String halfS = "spacing / 2";
+        DynValVector3d tip = alongX(expr(halfS));
+        DynValVector3d tail = alongX(expr("-" + halfS));
 
         register(ctx, "test", RopeType.create(
-                        joint()
-                                .maxDistance(Either.right("${endLength} - " + halfS))
-                                .jointOffset1(tail)
-                                .build(),
-                        joint()
-                                .maxDistance(Either.right("${maxDistance} - ${spacing}"))
-                                .jointOffset0(tip)
-                                .jointOffset1(tail)
-                                .build(),
-                        RopeType.BodyData.create(
-                                new CapsuleShapeParams(SEGMENT_RADIUS, Either.right(halfS + " - " + SEGMENT_RADIUS)),
+                joint().maxDistance(Either.right(expr("endLength - " + halfS)))
+                        .jointOffset1(tail)
+                        .build(),
+                joint().maxDistance(Either.right(expr("maxDistance - spacing")))
+                        .jointOffset0(tip)
+                        .jointOffset1(tail)
+                        .build(),
+                RopeType.BodyData.create(
+                        new CapsuleShapeParams(SEGMENT_RADIUS, Either.right(expr(halfS + " - " + SEGMENT_RADIUS))),
                                 SEGMENT_MASS,
                                 new Vector3d(1, 0, 0), // the capsule axis lies along the rope
                                 VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
@@ -69,6 +67,10 @@ public class VStuffRopeTypes {
                         false
                 )
         );
+    }
+
+    private static String expr(String jexl) {
+        return "${" + jexl + "}";
     }
 
     private static DistanceJointParams.DistanceJointParamsBuilder joint() {
