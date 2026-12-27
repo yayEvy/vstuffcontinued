@@ -9,7 +9,7 @@ hide_title: true
 
 *`record`*
 
-`dev.flarelog.vstuff.content.ropes.type.JointValuesContext`
+`dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">final</span> <span class="dm-kw">record</span> <span class="dm-fn">JointValuesContext</span>(<span class="dm-type">float</span> <span class="dm-param">maxDistance</span>, <span class="dm-type">int</span> <span class="dm-param">segments</span>, <span class="dm-type">double</span> <span class="dm-param">sag</span>)</span></div>
 

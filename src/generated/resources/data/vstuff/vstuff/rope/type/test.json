@@ -1,0 +1,62 @@
+{
+  "bodyData": {
+    "mass": 50.0,
+    "orientation": {
+      "x": 1.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "shape": {
+      "type": "capsule",
+      "halfLength": "${spacing} / 2 - 0.125",
+      "radius": 0.125
+    }
+  },
+  "connectingJoints": [
+    {
+      "type": "distance",
+      "compliance": 10000,
+      "damping": 100000,
+      "jointOffset0": {
+        "x": "${spacing} / 2",
+        "y": 0,
+        "z": 0
+      },
+      "jointOffset1": {
+        "x": "-(${spacing} / 2)",
+        "y": 0,
+        "z": 0
+      },
+      "maxDistance": "${maxDistance} - ${spacing}",
+      "maxForceTorque": {
+        "maxForce": 10,
+        "maxTorque": 10
+      },
+      "minDistance": 0,
+      "stiffness": 10000000,
+      "tolerance": 1000
+    }
+  ],
+  "endJoints": [
+    {
+      "type": "distance",
+      "compliance": 10000,
+      "damping": 100000,
+      "jointOffset1": {
+        "x": "-(${spacing} / 2)",
+        "y": 0,
+        "z": 0
+      },
+      "maxDistance": "${endLength} - ${spacing} / 2",
+      "maxForceTorque": {
+        "maxForce": 10,
+        "maxTorque": 10
+      },
+      "minDistance": 0,
+      "stiffness": 10000000,
+      "tolerance": 1000
+    }
+  ],
+  "sag": 0.08,
+  "selfCollision": false
+}

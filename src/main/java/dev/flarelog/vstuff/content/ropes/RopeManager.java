@@ -105,7 +105,7 @@ public class RopeManager extends SavedData {
         for (Rope rope : this.ropes.values()) {
             Integer id = rope.getRopeId();
             if (needsCollisionFilter.contains(id)) {
-                if (!rope.applyCollisionFilter(physLevel)) continue;
+                if (!RopeUtil.applyCollisionFilter(rope, physLevel)) continue;
                 needsCollisionFilter.remove(id);
             }
             rope.physTick(physLevel, this.level, this, event.getDelta());
@@ -117,7 +117,7 @@ public class RopeManager extends SavedData {
             Consumer<RopeResult> resultConsumer = value.getSecond();
             if (rope.allBodiesCreated(physLevel)) {
                 if (createJoints(physLevel, rope)) {
-                    rope.applyCollisionFilter(physLevel);
+                    RopeUtil.applyCollisionFilter(rope, physLevel);
                     this.level.getServer().execute(() -> this.addRope(rope, resultConsumer));
                 } else {
                     this.level.getServer().execute(() -> {
@@ -241,7 +241,7 @@ public class RopeManager extends SavedData {
 
     public void breakRope(Rope rope, Vector3d at) {
         if (rope.getRopeId() == null || ropes.get(rope.getRopeId()) != rope) return; // already gone
-        LOGGER.info("Rope {} snapped at {} (tension {})", rope.getRopeId(), at, rope.getMaxTension());
+        LOGGER.info("Rope {} snapped at {} (tension {})", rope.getRopeId(), at, rope.getTensionHandler().getMaxTension());
 
         BlockPos pos = BlockPos.containing(at.x, at.y, at.z);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f);

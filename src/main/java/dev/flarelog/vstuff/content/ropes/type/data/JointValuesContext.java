@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.content.ropes.type;
+package dev.flarelog.vstuff.content.ropes.type.data;
 
 import dev.flarelog.vstuff.content.ropes.VStuffRopeTypes;
 

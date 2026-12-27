@@ -26,7 +26,7 @@
       "type": "distance",
       "compliance": 10000,
       "damping": 100000,
-      "maxDistance": "${maxDistance}",
+      "maxDistance": "${endLength}",
       "maxForceTorque": {
         "maxForce": 10,
         "maxTorque": 10

@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.content.ropes.type;
+package dev.flarelog.vstuff.content.ropes.type.data;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;

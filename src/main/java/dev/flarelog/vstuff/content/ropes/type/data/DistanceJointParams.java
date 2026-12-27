@@ -1,16 +1,12 @@
-package dev.flarelog.vstuff.content.ropes.type;
+package dev.flarelog.vstuff.content.ropes.type.data;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ser.BeanSerializerBuilder;
 import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.internal.utility.DynValVector3d;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import org.joml.Vector3d;
 import org.valkyrienskies.core.internal.joints.VSJoint;
 import org.valkyrienskies.core.internal.joints.VSJointMaxForceTorque;
-
-import java.util.Calendar;
 
 @Builder
 @AllArgsConstructor

@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.content.ropes.type;
+package dev.flarelog.vstuff.content.ropes.type.data;
 
 import com.mojang.datafixers.util.Either;
 import lombok.AllArgsConstructor;

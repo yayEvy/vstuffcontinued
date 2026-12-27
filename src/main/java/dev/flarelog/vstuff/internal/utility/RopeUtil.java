@@ -1,9 +1,12 @@
 package dev.flarelog.vstuff.internal.utility;
 
+import com.mojang.datafixers.util.Either;
+import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
 import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyleManager;
-import dev.flarelog.vstuff.content.ropes.type.JointValuesContext;
+import dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.index.VStuffItems;
 import net.minecraft.core.BlockPos;
@@ -24,12 +27,18 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import dev.flarelog.vstuff.content.ropes.Rope;
 import dev.flarelog.vstuff.content.ropes.RopeManager;
+import org.valkyrienskies.core.api.bodies.PhysVsBody;
+import org.valkyrienskies.core.api.bodies.ServerVsBody;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.world.PhysLevel;
 import org.valkyrienskies.core.internal.joints.VSJoint;
 import org.valkyrienskies.core.internal.joints.VSJointPose;
 import org.valkyrienskies.core.internal.world.VsiPhysLevel;
+import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class RopeUtil {
 
@@ -180,5 +189,85 @@ public class RopeUtil {
             raw = type.getConnectingJointsWith(s.pos0().id(), p0, s.pos1().id(), p1, ctx);
         }
         return raw.stream().map(VSJoint::serialized).toList();
+    }
+
+    public static Vector3d physWorldPos(VsiPhysLevel level, LocalPosAndBodyId p) {
+        if (p.id() == null) return new Vector3d(p.pos());
+        PhysVsBody body = level.getBodyById(p.id());
+        if (body != null) return body.getKinematics().getToWorld().transformPosition(p.pos(), new Vector3d());
+        PhysShip ship = level.getShipById(p.id());
+        if (ship != null) return ship.getShipToWorld().transformPosition(p.pos(), new Vector3d());
+        return null;
+    }
+
+    public static void removeJoints(VsiPhysLevel level, RopeSegment seg) {
+        seg.joints().forEach(j -> j.left().ifPresent(level::removeJoint));
+    }
+
+    public static boolean allPresent(PhysLevel level, List<Long> ids) {
+        for (Long id : ids) {
+            if (level.getBodyById(id) == null) return false;
+        }
+        return true;
+    }
+
+    public static LocalPosAndBodyId bodyCentre(Long id) {
+        return new LocalPosAndBodyId(new Vector3d(), id);
+    }
+
+    public static Vector3d worldPos(VsiServerShipWorld world, LocalPosAndBodyId p) {
+        if (p.id() == null) return new Vector3d(p.pos());
+        ServerVsBody body = world.getAllBodies().getById(p.id());
+        if (body == null) return new Vector3d(p.pos());
+        return body.getKinematics().getTransform().getToWorld().transformPosition(p.pos(), new Vector3d());
+    }
+
+    public static void deleteBody(VsiServerShipWorld world, long id) {
+        ServerVsBody body = world.getAllBodies().getById(id);
+        if (body != null) world.deleteBody(body);
+    }
+
+    public static void rebuildJoints(Rope rope, VsiPhysLevel level, List<RopeSegment> segs, int index) {
+        RopeSegment s = segs.get(index);
+        updateSegmentJoints(level, s, buildJoints(rope.getType(), s, index, segs.size(), rope.contextFor(index, segs.size())));
+    }
+
+    /** Builds and adds the joints of segments [from, to) of the given list. A joint VS refuses is logged and skipped. */
+    public static void addJoints(Rope rope, VsiPhysLevel level, List<RopeSegment> segs, int from, int to) {
+        int count = segs.size();
+        for (int i = from; i < to; i++) {
+            RopeSegment seg = segs.get(i);
+            CopyOnWriteArrayList<Either<Integer, VSJoint>> created = new CopyOnWriteArrayList<>();
+            for (VSJoint joint : buildJoints(rope.getType(), seg, i, count, rope.contextFor(i, count))) {
+                int id = level.addJoint(joint);
+                if (id == -1) {
+                    VStuff.LOGGER.warn("Rope {}: VS refused a joint while resizing; skipping it", rope.getRopeId());
+                    continue;
+                }
+                created.add(Either.left(id));
+            }
+            seg.joints(created);
+        }
+    }
+
+    public static void disableCollisions(Rope rope, VsiPhysLevel level, List<Long> newBodies) {
+        List<Long> all = rope.getSegmentBodyIds();
+        for (Long a : newBodies) {
+            for (Long b : all) {
+                if (!a.equals(b)) level.disableCollisionBetween(a, b);
+            }
+        }
+    }
+
+    public static boolean applyCollisionFilter(Rope rope, VsiPhysLevel level) {
+        if (rope.getType().selfCollision()) return true;
+        List<Long> ids = rope.getSegmentBodyIds();
+        if (!allPresent(level, ids)) return false;
+        for (int i = 0; i < ids.size(); i++) {
+            for (int j = i + 1; j < ids.size(); j++) {
+                level.disableCollisionBetween(ids.get(i), ids.get(j));
+            }
+        }
+        return true;
     }
 }

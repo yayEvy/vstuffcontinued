@@ -9,7 +9,7 @@ hide_title: true
 
 *`class`*
 
-`dev.flarelog.vstuff.content.ropes.type.BodyShapeDataMixin`
+`dev.flarelog.vstuff.content.ropes.type.data.BodyShapeDataMixin`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">abstract</span> <span class="dm-kw">class</span> <span class="dm-fn">BodyShapeDataMixin</span></span></div>
 

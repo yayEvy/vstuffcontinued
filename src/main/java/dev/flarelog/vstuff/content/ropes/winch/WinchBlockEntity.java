@@ -43,7 +43,6 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
 
         Rope rope = RopeManager.get(serverLevel).getRope(ropeId);
         this.ropeEnd = getBlockPos().equals(rope.getPosData0().blockPos(serverLevel)) ? 0 : 1;
-        rope.attachWinch(ropeEnd);
 
         blockConnect(this.getActorBlockState(), level, this.getPos());
 
@@ -52,10 +51,6 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
 
     @Override
     public void removeRope(Integer ropeId) {
-        if (level instanceof ServerLevel serverLevel && this.ropeId != null) {
-            Rope rope = RopeManager.get(serverLevel).getRope(this.ropeId);
-            if (rope != null) rope.detachWinch(ropeEnd);
-        }
         this.ropeId = null;
 
         assert level != null;
@@ -109,7 +104,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         float ropeDelta = getSpeed() * 0.001f; // todo replace 0.001f with config value
         if (Math.abs(ropeDelta) < 1e-6f) return;
 
-        rope.extend(ropeEnd, ropeDelta, 256f); // todo replace 256f with config value
+        rope.getWinchHandler().extend(ropeEnd, ropeDelta, 256f); // todo replace 256f with config value
     }
 
     @Override public void setDimension(@NotNull String s) {}
@@ -160,6 +155,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         super.write(tag, clientPacket);
 
         tag.putInt("ropeId", Objects.requireNonNullElse(this.ropeId, -1));
+        tag.putInt("ropeEnd", ropeEnd);
     }
 
     @Override
@@ -170,6 +166,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
             this.ropeId = tag.getInt("ropeId");
             if (this.ropeId == -1) this.ropeId = null;
         }
+        this.ropeEnd = tag.getInt("ropeEnd");
 
         connectRope(ropeId);
     }
