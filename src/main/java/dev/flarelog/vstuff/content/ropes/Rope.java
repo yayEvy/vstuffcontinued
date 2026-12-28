@@ -3,24 +3,25 @@ package dev.flarelog.vstuff.content.ropes;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.content.physics.VSUtil;
-import dev.flarelog.vstuff.content.ropes.type.JointValuesContext;
+import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
+import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
+import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
+import dev.flarelog.vstuff.content.ropes.type.TensionHandler;
+import dev.flarelog.vstuff.content.ropes.type.WinchHandler;
+import dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext;
+import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
 import dev.flarelog.vstuff.internal.utility.RopeUtil;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
-import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
-import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
-import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
-import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3d;
-import org.valkyrienskies.core.api.bodies.ServerVsBody;
 import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.PhysLevel;
 import org.valkyrienskies.core.internal.joints.VSJoint;
@@ -37,6 +38,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 @Getter
 public class Rope {
+
     public static final Codec<Rope> FULL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("ropeId").forGetter(Rope::getRopeId),
             LocalPosAndBodyId.CODEC.fieldOf("posData0").forGetter(Rope::getPosData0),
@@ -44,31 +46,52 @@ public class Rope {
             RopeType.CODEC.fieldOf("type").forGetter(Rope::getType),
             ResourceKey.codec(VStuffRegistries.ROPE_STYLE).fieldOf("style").forGetter(Rope::getStyleKey),
             RopeSegment.CODEC.listOf().fieldOf("segments").forGetter(Rope::getSegments),
-            Codec.FLOAT.fieldOf("length").forGetter(Rope::getLength)
+            Codec.FLOAT.fieldOf("length").forGetter(Rope::getLength),
+            Codec.FLOAT.fieldOf("spacing").forGetter(Rope::getSpacing),
+            Codec.FLOAT.fieldOf("feed0").forGetter((r) -> r.end0.getFeed()),
+            Codec.FLOAT.fieldOf("feed1").forGetter((r) -> r.end1.getFeed())
     ).apply(instance, Rope::new));
 
-    private Integer ropeId;
     private final LocalPosAndBodyId posData0;
     private final LocalPosAndBodyId posData1;
     private final RopeType type;
     private final ResourceKey<RopeStyle> styleKey;
-    private final CopyOnWriteArrayList<RopeSegment> segments;
-    private volatile float length;
-    @Setter
-    private boolean lengthDirty = false;
+    @Setter private volatile CopyOnWriteArrayList<RopeSegment> segments;
+    @Getter private volatile boolean removed = false;
+    @Getter @Setter private volatile boolean breaking = false;
 
-    protected Rope(Integer ropeId, LocalPosAndBodyId posData0, LocalPosAndBodyId posData1, RopeType type, ResourceKey<RopeStyle> styleKey, List<RopeSegment> segments, float length) {
-         this(posData0, posData1, type, styleKey, new CopyOnWriteArrayList<>(segments), length);
-         this.setRopeId(ropeId);
+    private volatile float length;
+    private final float spacing;
+
+    private final FeedState end0;
+    private final FeedState end1;
+
+    private final TensionHandler tensionHandler = new TensionHandler();
+    private final WinchHandler winchHandler = new WinchHandler(this);
+
+    private Integer ropeId;
+
+    protected Rope(Integer ropeId, LocalPosAndBodyId posData0, LocalPosAndBodyId posData1, RopeType type, ResourceKey<RopeStyle> styleKey, List<RopeSegment> segments, float length, float spacing, float feed0, float feed1) {
+        this(posData0, posData1, type, styleKey, new CopyOnWriteArrayList<>(segments), length, spacing);
+        this.setRopeId(ropeId);
+        this.end0.setFeed(feed0);
+        this.end1.setFeed(feed1);
     }
 
-    protected Rope(LocalPosAndBodyId posData0, LocalPosAndBodyId posData1, RopeType type, ResourceKey<RopeStyle> styleKey, CopyOnWriteArrayList<RopeSegment> segments, float length) {
+    protected Rope(LocalPosAndBodyId posData0, LocalPosAndBodyId posData1, RopeType type, ResourceKey<RopeStyle> styleKey, CopyOnWriteArrayList<RopeSegment> segments, float length, float spacing) {
         this.posData0 = posData0;
         this.posData1 = posData1;
         this.styleKey = styleKey;
         this.type = type;
         this.segments = segments;
         this.length = length;
+        this.spacing = spacing;
+        this.end0 = new FeedState(Side.START, RopeFactory.defaultEndLength(spacing, type.sag()));
+        this.end1 = new FeedState(Side.END, RopeFactory.defaultEndLength(spacing, type.sag()));
+    }
+
+    public void addLength(float length) {
+        this.length += length;
     }
 
     public Rope setRopeId(Integer to) {
@@ -91,6 +114,7 @@ public class Rope {
     }
 
     public void cleanup(ServerLevel level) {
+        this.removed = true;
         VsiServerShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld(level);
 
         for (RopeSegment seg : getSegments()) {
@@ -98,14 +122,19 @@ public class Rope {
                     .ifPresent(id -> VSUtil.getGTPA(level).removeJoint(id)));
         }
         for (Long bodyId : this.getSegmentBodyIds()) {
-            if (bodyId != null) {
-                ServerVsBody body = shipWorld.getAllBodies().getById(bodyId);
-                if (body != null && shipWorld.getAllBodies().contains(body)) {
-                    shipWorld.deleteBody(body);
-                }
-            }
+            if (bodyId != null) RopeUtil.deleteBody(shipWorld, bodyId);
         }
+        this.winchHandler.cleanup(shipWorld);
         this.segments.clear();
+    }
+
+    public List<Long> getSegmentBodyIds() {
+        List<RopeSegment> segs = this.segments;
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < segs.size() - 1; i++) {
+            ids.add(segs.get(i).pos1().id());
+        }
+        return ids;
     }
 
     public boolean isWorldToWorld() {
@@ -125,17 +154,6 @@ public class Rope {
         return pos.equals(this.posData1.blockPos(level));
     }
 
-    public boolean allJointsCreated() {
-        for (RopeSegment segment : this.segments) {
-            for (Either<Integer,VSJoint> s : segment.joints()) {
-                if (s.left().isEmpty()) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
     public boolean allBodiesCreated(PhysLevel level) {
         for (RopeSegment segment : this.segments) {
             if (!segment.pos0().isWorld()) {
@@ -152,32 +170,122 @@ public class Rope {
         return true;
     }
 
-    public List<Long> getSegmentBodyIds() {
-        List<Long> ids = new ArrayList<>();
-        for (int i = 0; i < segments.size() - 1; i++) {
-            ids.add(segments.get(i).pos1().id());
+
+    public void physTick(VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager, double dt) {
+        if (removed || this.isBreaking()) return;
+        if (!allJointsCreated()) return;
+
+        if (tensionHandler.checkTension(level, dt, serverLevel, manager, this)) return; // snapped: the server thread removes it
+
+        winchHandler.tick(level, serverLevel, manager);
+
+    }
+
+    public boolean allJointsCreated() {
+        for (RopeSegment segment : this.segments) {
+            for (Either<Integer, VSJoint> s : segment.joints()) {
+                if (s.left().isEmpty()) {
+                    return false;
+                }
+            }
         }
-        return ids;
+        return true;
     }
 
-    public void setLength(float length) {
-        if (length == this.length) return;
-        this.length = length;
-        this.setLengthDirty(true);
+    /**
+     * spacing * (1 + sag)
+     */
+    public float linkLength() {
+        return (float) (spacing * (1 + type.sag()));
     }
 
-    public void physTick(VsiPhysLevel level) {
-        if (!this.isLengthDirty()) return;
-        if (!this.allJointsCreated()) return;
+    public float defaultEndLength() {
+        return RopeFactory.defaultEndLength(spacing, type.sag());
+    }
 
-        this.setLengthDirty(false);
-        int n = this.segments.size();
-        JointValuesContext ctx = JointValuesContext.create(length / n, n, this.type.sag());
+    public int bodyCount() {
+        return Math.max(0, segments.size() - 1);
+    }
 
-        for (int i = 0; i < n; i++) {
-            RopeSegment s = segments.get(i);
-            RopeUtil.updateSegmentJoints(level, s, RopeUtil.buildJoints(type, s, i == 0 || i == n - 1, ctx));
+    public float getFeed(Side end) {
+        return end.isStart() ? end0.getFeed() : end1.getFeed();
+    }
+
+    public void setFeed(Side end, float value) {
+        if (end.isStart()) {
+            end0.setFeed(value);
+            end0.setDirty(true);
+        } else {
+            end1.setFeed(value);
+            end1.setDirty(true);
         }
     }
 
+    private float endLengthOf(Side end) {
+        return getFeed(end);
+    }
+
+    public JointValuesContext contextFor(int index, int count) {
+        float endLength;
+        if (count == 1) {
+            // One segment spans anchor to anchor: both ends' lengths, with one anchor offset counted once.
+            endLength = endLengthOf(Side.START) + endLengthOf(Side.END) - defaultEndLength();
+        } else if (index == 0) {
+            endLength = endLengthOf(Side.START);
+        } else if (index == count - 1) {
+            endLength = endLengthOf(Side.END);
+        } else {
+            endLength = defaultEndLength(); // connecting joints don't use it
+        }
+        return JointValuesContext.of(spacing, count, type.sag(), endLength);
+    }
+
+    public enum Side {
+        START, END;
+
+        public int segment(int count) {
+            return this == START ? 0 : count - 1;
+        }
+
+        public LocalPosAndBodyId anchor(Rope rope) {
+            return this == START ? rope.getPosData0() : rope.getPosData1();
+        }
+
+        public boolean isStart() {
+            return is(START);
+        }
+
+        public boolean isEnd() {
+            return is(END);
+        }
+
+        public boolean is(Side side) {
+            return this == side;
+        }
+    }
+
+    @Getter
+    public static final class FeedState {
+        final Side index;
+        volatile float feed;
+        @Setter
+        volatile boolean dirty;
+
+        FeedState(Side index, float feed) {
+            this.index = index;
+            this.feed = feed;
+        }
+
+        void setFeed(float value) {
+            feed = value;
+            dirty = true;
+        }
+
+        /**
+         * Index of this end's segment in a list of count segments
+         */
+        int segmentIndex(int count) {
+            return index == Side.START ? 0 : count - 1;
+        }
+    }
 }

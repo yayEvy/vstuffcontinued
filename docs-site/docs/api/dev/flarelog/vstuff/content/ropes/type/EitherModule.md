@@ -9,7 +9,7 @@ hide_title: true
 
 *`class`*
 
-`dev.flarelog.vstuff.content.ropes.type.EitherModule`
+`dev.flarelog.vstuff.content.ropes.type.data.EitherModule`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">class</span> <span class="dm-fn">EitherModule</span> <span class="dm-kw">extends</span> <span class="dm-type">SimpleModule</span></span></div>
 

@@ -2,11 +2,15 @@ package dev.flarelog.vstuff.content.ropes;
 
 import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.content.ropes.type.DistanceJointParams;
+import dev.flarelog.vstuff.content.ropes.type.RopeStrength;
+import dev.flarelog.vstuff.content.ropes.type.data.CapsuleShapeParams;
+import dev.flarelog.vstuff.content.ropes.type.data.DistanceJointParams;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
+import dev.flarelog.vstuff.internal.utility.DynValVector3d;
 import net.minecraft.data.worldgen.BootstapContext;
 import net.minecraft.resources.ResourceKey;
+import org.joml.Vector3d;
 import org.valkyrienskies.core.api.bodies.VsBodyDefaults;
 import org.valkyrienskies.core.api.bodies.shape.SphereBodyShapeData;
 import org.valkyrienskies.core.internal.joints.VSJointMaxForceTorque;
@@ -24,26 +28,64 @@ public class VStuffRopeTypes {
 
     public static void bootstrap(BootstapContext<RopeType> ctx) {
         register(ctx, "normal", RopeType.create(
-                        DistanceJointParams.builder()
-                                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
-                                .minDistance(0f)
-                                .maxDistance(Either.right("${maxDistance}"))
-                                .tolerance(JOINT_TOLERANCE)
-                                .compliance(JOINT_COMPLIANCE)
-                                .stiffness(JOINT_STIFFNESS)
-                                .damping(JOINT_DAMPING)
-                                .build(),
+                        joint().maxDistance(Either.right("${endLength}")).build(),
+                        joint().maxDistance(Either.right("${maxDistance}")).build(),
                         RopeType.BodyData.create(
                                 new SphereBodyShapeData(SEGMENT_RADIUS),
                                 SEGMENT_MASS,
+                                null,
                                 VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
                                 VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT,
                                 VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT
                         ),
                         SAG_FACTOR,
                         false
-                )
+                ).withStrength(new RopeStrength(15000.0, 30000.0, 2500.0, 4))
         );
+
+
+        String halfS = "spacing / 2";
+        DynValVector3d tip = alongX(expr(halfS));
+        DynValVector3d tail = alongX(expr("-" + halfS));
+
+        register(ctx, "test", RopeType.create(
+                joint().maxDistance(Either.right(expr("endLength - " + halfS)))
+                        .jointOffset1(tail)
+                        .build(),
+                joint().maxDistance(Either.right(expr("maxDistance - spacing")))
+                        .jointOffset0(tip)
+                        .jointOffset1(tail)
+                        .build(),
+                RopeType.BodyData.create(
+                        new CapsuleShapeParams(SEGMENT_RADIUS, Either.right(expr(halfS + " - " + SEGMENT_RADIUS))),
+                                SEGMENT_MASS,
+                                new Vector3d(1, 0, 0), // the capsule axis lies along the rope
+                                VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
+                                VsBodyDefaults.DEFAULT_DYNAMIC_FRICTION_COEFFICIENT,
+                                VsBodyDefaults.DEFAULT_RESTITUTION_COEFFICIENT
+                        ),
+                        SAG_FACTOR,
+                        false
+                ).withStrength(new RopeStrength(15000.0, 30000.0, 2500.0, 4))
+        );
+    }
+
+    private static String expr(String jexl) {
+        return "${" + jexl + "}";
+    }
+
+    private static DistanceJointParams.DistanceJointParamsBuilder joint() {
+        return DistanceJointParams.builder()
+                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
+                .minDistance(0f)
+                .tolerance(JOINT_TOLERANCE)
+                .compliance(JOINT_COMPLIANCE)
+                .stiffness(JOINT_STIFFNESS)
+                .damping(JOINT_DAMPING);
+    }
+
+    private static DynValVector3d alongX(String expression) {
+        return new DynValVector3d(Either.right(expression), Either.left(0d), Either.left(0d));
     }
 
     private static void register(BootstapContext<RopeType> ctx, String name, RopeType type) {

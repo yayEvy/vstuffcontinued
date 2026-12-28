@@ -24,6 +24,7 @@ import java.util.Objects;
 
 public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityPhysicsListener, IRopeActor {
 
+    private volatile Rope.Side ropeEnd = Rope.Side.START;
     private volatile Integer ropeId = null;
 
     public WinchBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
@@ -37,6 +38,9 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
 
         this.ropeId = ropeId;
 
+        Rope rope = RopeManager.get(serverLevel).getRope(ropeId);
+        this.ropeEnd = getBlockPos().equals(rope.getPosData0().blockPos(serverLevel)) ? Rope.Side.START : Rope.Side.END;
+
         blockConnect(this.getActorBlockState(), level, this.getPos());
 
         setChanged();
@@ -47,6 +51,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         this.ropeId = null;
 
         assert level != null;
+
         blockRemove(this.getActorBlockState(), level, this.getPos());
 
         setChanged();
@@ -75,7 +80,6 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
     public void physTick(@Nullable PhysShip physShip, @NotNull PhysLevel physLevel) {
         assert level != null;
         this.tickPulley();
-//        VSGameUtilsKt.executeOrSchedule(level, this::tickPulley);
     }
 
     private void tickPulley() {
@@ -94,17 +98,9 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         }
 
         float ropeDelta = getSpeed() * 0.001f; // todo replace 0.001f with config value
-        float oldLength = rope.getLength();
+        if (Math.abs(ropeDelta) < 1e-6f) return;
 
-        if (oldLength <= 1.0f && ropeDelta < 0f) return; // less than min and retracting
-
-        float newLength = oldLength + ropeDelta;
-        newLength = Math.max(1.0f, Math.min(newLength, 256f)); // todo replace 256f with config value
-
-        if (Math.abs(newLength - oldLength) < 0.0001f) return;
-
-        rope.setLength(newLength);
-        //VStuffPackets.channel().send(PacketDistributor.ALL.noArg(), new UpdateRopeLengthPacket(ropeId, rope.jointValues.maxLength()));
+        rope.getWinchHandler().extend(ropeEnd, ropeDelta, 256f); // todo replace 256f with config value
     }
 
     @Override public void setDimension(@NotNull String s) {}
@@ -155,13 +151,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         super.write(tag, clientPacket);
 
         tag.putInt("ropeId", Objects.requireNonNullElse(this.ropeId, -1));
-
-        if (ropeId != null && level instanceof ServerLevel serverLevel) {
-            Rope rope = RopeManager.get(serverLevel).getRope(ropeId);
-            if (rope != null) {
-                tag.putFloat("ropeLength", rope.getLength());
-            }
-        }
+        tag.putString("ropeEnd", ropeEnd.name());
     }
 
     @Override
@@ -172,19 +162,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
             this.ropeId = tag.getInt("ropeId");
             if (this.ropeId == -1) this.ropeId = null;
         }
-
-        if (this.ropeId != null && tag.contains("ropeLength")) {
-            float savedLength = tag.getFloat("ropeLength");
-            if (level instanceof ServerLevel serverLevel) {
-                serverLevel.getServer().execute(() -> {
-                    Rope rope = RopeManager.get(serverLevel).getRope(this.ropeId);
-                    if (rope != null) {
-                        rope.setLength(savedLength);
-
-                    }
-                });
-            }
-        }
+        this.ropeEnd = Rope.Side.valueOf(tag.getString("ropeEnd"));
 
         connectRope(ropeId);
     }

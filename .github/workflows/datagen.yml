@@ -1,0 +1,71 @@
+name: Datagen
+
+on:
+  push:
+    paths:
+      - 'src/main/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/datagen.yml'
+  workflow_dispatch:
+
+# a newer push to the same branch makes this run's output stale, so cancel it
+concurrency:
+  group: datagen-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  datagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache ForgeGradle Minecraft Files
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/forge_gradle/assets
+            ~/.gradle/caches/forge_gradle/minecraft_user_repo
+            ~/.gradle/caches/forge_gradle/mcp_repo
+            ~/.gradle/caches/forge_gradle/minecraft_repo
+          key: ${{ runner.os }}-fg-1.20.1-${{ hashFiles('gradle.properties', 'build.gradle', 'build.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-fg-1.20.1-
+
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Run datagen
+        run: ./gradlew runData
+
+      - name: Commit generated changes
+        run: |
+          git config user.name "The StuffMachine"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A src/generated
+          if git diff --cached --quiet; then
+            echo "Generated data is already up to date."
+            exit 0
+          fi
+
+          git status --short src/generated
+          git commit -m "chore: run datagen"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

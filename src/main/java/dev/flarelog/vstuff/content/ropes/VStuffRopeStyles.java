@@ -32,7 +32,7 @@ public class VStuffRopeStyles {
                         .name("Chain")
                         .defaultCategory(ctx)
                         .renderer(ctx, "chain")
-                        .sounds(SoundEvents.CHAIN_PLACE, SoundEvents.CHAIN_BREAK)
+                        .sounds(SoundEvents.CHAIN_PLACE, SoundEvents.CHAIN_BREAK, null)
                         .rendererParams(RendererParamHelper.ropeTexture("chain"))
                         .build()
         );
@@ -55,7 +55,7 @@ public class VStuffRopeStyles {
                             .renderer(ctx, "solid_color")
                             .category(ctx, "color_styles")
                             .rendererParams(RendererParamHelper.color(color.getValue()))
-                            .sounds(SoundEvents.ITEM_FRAME_ADD_ITEM, SoundEvents.ITEM_FRAME_REMOVE_ITEM)
+                            .sounds(SoundEvents.ITEM_FRAME_ADD_ITEM, SoundEvents.ITEM_FRAME_REMOVE_ITEM, null)
                             .build()
             );
         }
