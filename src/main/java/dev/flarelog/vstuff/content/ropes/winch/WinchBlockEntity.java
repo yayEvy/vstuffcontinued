@@ -24,10 +24,7 @@ import java.util.Objects;
 
 public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityPhysicsListener, IRopeActor {
 
-    /**
-     * 0 = posData0 and 1 = posData1
-     */
-    private volatile int ropeEnd = 0;
+    private volatile Rope.Side ropeEnd;
     private volatile Integer ropeId = null;
 
     public WinchBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
@@ -42,7 +39,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         this.ropeId = ropeId;
 
         Rope rope = RopeManager.get(serverLevel).getRope(ropeId);
-        this.ropeEnd = getBlockPos().equals(rope.getPosData0().blockPos(serverLevel)) ? 0 : 1;
+        this.ropeEnd = getBlockPos().equals(rope.getPosData0().blockPos(serverLevel)) ? Rope.Side.START : Rope.Side.END;
 
         blockConnect(this.getActorBlockState(), level, this.getPos());
 
@@ -83,7 +80,6 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
     public void physTick(@Nullable PhysShip physShip, @NotNull PhysLevel physLevel) {
         assert level != null;
         this.tickPulley();
-//        VSGameUtilsKt.executeOrSchedule(level, this::tickPulley);
     }
 
     private void tickPulley() {
@@ -155,7 +151,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
         super.write(tag, clientPacket);
 
         tag.putInt("ropeId", Objects.requireNonNullElse(this.ropeId, -1));
-        tag.putInt("ropeEnd", ropeEnd);
+        tag.putString("ropeEnd", ropeEnd.name());
     }
 
     @Override
@@ -166,7 +162,7 @@ public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityP
             this.ropeId = tag.getInt("ropeId");
             if (this.ropeId == -1) this.ropeId = null;
         }
-        this.ropeEnd = tag.getInt("ropeEnd");
+        this.ropeEnd = Rope.Side.valueOf(tag.getString("ropeEnd"));
 
         connectRope(ropeId);
     }

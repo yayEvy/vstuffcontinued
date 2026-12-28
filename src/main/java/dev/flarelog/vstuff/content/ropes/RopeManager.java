@@ -244,7 +244,7 @@ public class RopeManager extends SavedData {
         LOGGER.info("Rope {} snapped at {} (tension {})", rope.getRopeId(), at, rope.getTensionHandler().getMaxTension());
 
         BlockPos pos = BlockPos.containing(at.x, at.y, at.z);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f); // TODO: Make data driven
         RopeUtil.createRopeDrop(level, pos, rope.getStyleKey());
         RopeFactory.removeAndCleanupRope(rope, level);
     }

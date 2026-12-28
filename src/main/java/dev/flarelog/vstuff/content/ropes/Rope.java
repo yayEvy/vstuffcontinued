@@ -58,12 +58,13 @@ public class Rope {
     private final ResourceKey<RopeStyle> styleKey;
     @Setter private volatile CopyOnWriteArrayList<RopeSegment> segments;
     @Getter private volatile boolean removed = false;
+    @Getter @Setter private volatile boolean breaking = false;
 
     private volatile float length;
     private final float spacing;
 
-    private final RopeEnd end0;
-    private final RopeEnd end1;
+    private final FeedState end0;
+    private final FeedState end1;
 
     private final TensionHandler tensionHandler = new TensionHandler();
     private final WinchHandler winchHandler = new WinchHandler(this);
@@ -85,12 +86,8 @@ public class Rope {
         this.segments = segments;
         this.length = length;
         this.spacing = spacing;
-        this.end0 = new RopeEnd(0, RopeFactory.defaultEndLength(spacing, type.sag()));
-        this.end1 = new RopeEnd(1, RopeFactory.defaultEndLength(spacing, type.sag()));
-    }
-
-    public static int feedIndex(int end, int count) {
-        return end == 0 ? 0 : count - 1;
+        this.end0 = new FeedState(Side.START, RopeFactory.defaultEndLength(spacing, type.sag()));
+        this.end1 = new FeedState(Side.END, RopeFactory.defaultEndLength(spacing, type.sag()));
     }
 
     public void addLength(float length) {
@@ -175,7 +172,7 @@ public class Rope {
 
 
     public void physTick(VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager, double dt) {
-        if (removed || tensionHandler.isBreaking()) return;
+        if (removed || this.isBreaking()) return;
         if (!allJointsCreated()) return;
 
         if (tensionHandler.checkTension(level, dt, serverLevel, manager, this)) return; // snapped: the server thread removes it
@@ -210,12 +207,12 @@ public class Rope {
         return Math.max(0, segments.size() - 1);
     }
 
-    public float getFeed(int end) {
-        return end == 0 ? end0.getFeed() : end1.getFeed();
+    public float getFeed(Side end) {
+        return end.isStart() ? end0.getFeed() : end1.getFeed();
     }
 
-    public void setFeed(int end, float value) {
-        if (end == 0) {
+    public void setFeed(Side end, float value) {
+        if (end.isStart()) {
             end0.setFeed(value);
             end0.setDirty(true);
         } else {
@@ -224,7 +221,7 @@ public class Rope {
         }
     }
 
-    private float endLengthOf(int end) {
+    private float endLengthOf(Side end) {
         return getFeed(end);
     }
 
@@ -232,15 +229,63 @@ public class Rope {
         float endLength;
         if (count == 1) {
             // One segment spans anchor to anchor: both ends' lengths, with one anchor offset counted once.
-            endLength = endLengthOf(0) + endLengthOf(1) - defaultEndLength();
+            endLength = endLengthOf(Side.START) + endLengthOf(Side.END) - defaultEndLength();
         } else if (index == 0) {
-            endLength = endLengthOf(0);
+            endLength = endLengthOf(Side.START);
         } else if (index == count - 1) {
-            endLength = endLengthOf(1);
+            endLength = endLengthOf(Side.END);
         } else {
             endLength = defaultEndLength(); // connecting joints don't use it
         }
         return JointValuesContext.of(spacing, count, type.sag(), endLength);
     }
 
+    public enum Side {
+        START, END;
+
+        public int segment(int count) {
+            return this == START ? 0 : count - 1;
+        }
+
+        public LocalPosAndBodyId anchor(Rope rope) {
+            return this == START ? rope.getPosData0() : rope.getPosData1();
+        }
+
+        public boolean isStart() {
+            return is(START);
+        }
+
+        public boolean isEnd() {
+            return is(END);
+        }
+
+        public boolean is(Side side) {
+            return this == side;
+        }
+    }
+
+    @Getter
+    public static final class FeedState {
+        final Side index;
+        volatile float feed;
+        @Setter
+        volatile boolean dirty;
+
+        FeedState(Side index, float feed) {
+            this.index = index;
+            this.feed = feed;
+        }
+
+        void setFeed(float value) {
+            feed = value;
+            dirty = true;
+        }
+
+        /**
+         * Index of this end's segment in a list of count segments
+         */
+        int segmentIndex(int count) {
+            return index == Side.START ? 0 : count - 1;
+        }
+    }
 }

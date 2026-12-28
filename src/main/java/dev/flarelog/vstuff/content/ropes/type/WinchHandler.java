@@ -24,8 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static dev.flarelog.vstuff.content.ropes.Rope.feedIndex;
-
 public class WinchHandler {
 
     private static final double FEED_REMOVE = 0.6;
@@ -33,7 +31,7 @@ public class WinchHandler {
     private static final int MAX_CHANGES_PER_TICK = 16;
     private static final int MIN_BODIES = 1;
 
-    @Getter private volatile int pendingEnd = 0;
+    @Getter private volatile Rope.Side pendingEnd;
     @Getter private volatile boolean changePending = false;
     @Getter private volatile List<Long> pendingBodies = null;
 
@@ -50,36 +48,34 @@ public class WinchHandler {
         }
 
         float link = rope.linkLength();
-        for (int end = 0; end <= 1; end++) {
-            if (changePending && end == pendingEnd) continue; // rope end's insert is still running
-            float feed = rope.getFeed(end);
+        for (Rope.Side side : Rope.Side.values()) {
+            if (changePending && side.is(pendingEnd)) continue; // rope end's insert is still running
+            float feed = rope.getFeed(side);
             if (feed > FEED_ADD * link) {
                 if (changePending) continue; // one insert at a time: rope end waits
                 int k = (int) Math.min(MAX_CHANGES_PER_TICK, Math.floor((feed - link) / link));
-                if (k > 0) requestInsert(end, k, serverLevel);
+                if (k > 0) requestInsert(side, k, serverLevel);
             } else if (feed < FEED_REMOVE * link) {
                 int removable = rope.bodyCount() - MIN_BODIES;
                 int k = Math.min(Math.min(removable, MAX_CHANGES_PER_TICK), (int) Math.ceil((link - feed) / link));
-                if (k > 0) applyRemove(end, k, level, serverLevel, manager);
+                if (k > 0) applyRemove(side, k, level, serverLevel, manager);
             }
         }
 
-        // Both ends can reel in towards the last bodies at once; whichever removes second may find none
-        // left. Never build a feed joint shorter than FEED_REMOVE links: give the length back instead.
-        for (int end = 0; end <= 1; end++) {
-            float feed = rope.getFeed(end);
+        for (Rope.Side side : Rope.Side.values()) {
+            float feed = rope.getFeed(side);
             if (feed < FEED_REMOVE * link) {
                 float raised = (float) (FEED_REMOVE * link);
                 rope.addLength(raised - feed);
-                rope.setFeed(end, raised);
+                rope.setFeed(side, raised);
             }
         }
 
         List<RopeSegment> segs = rope.getSegments();
         if (rope.getEnd0().isDirty() || rope.getEnd1().isDirty()) {
             int count = segs.size();
-            if (rope.getEnd0().isDirty()) RopeUtil.rebuildJoints(rope, level, segs, feedIndex(0, count));
-            if (rope.getEnd1().isDirty() && !(rope.getEnd0().isDirty() && count == 1)) RopeUtil.rebuildJoints(rope, level, segs, feedIndex(1, count));
+            if (rope.getEnd0().isDirty()) RopeUtil.rebuildJoints(rope, level, segs, Rope.Side.START.segment(count));
+            if (rope.getEnd1().isDirty() && !(rope.getEnd0().isDirty() && count == 1)) RopeUtil.rebuildJoints(rope, level, segs, Rope.Side.END.segment(count));
             rope.getEnd0().setDirty(false);
             rope.getEnd1().setDirty(false);
         }
@@ -88,43 +84,43 @@ public class WinchHandler {
     /**
      * @return the change actually applied
      */
-    public float extend(int end, float delta, float maxLength) {
+    public float extend(Rope.Side side, float delta, float maxLength) {
         if (delta == 0) return 0;
 
         float link = rope.linkLength();
-        float feed = rope.getFeed(end);
+        float feed = rope.getFeed(side);
         float target = feed + delta;
         if (delta > 0) {
             target = Math.min(target, feed + Math.max(0, maxLength - rope.getLength()));
         } else {
-            boolean canRemove = rope.bodyCount() > MIN_BODIES && !(changePending && end == pendingEnd);
+            boolean canRemove = rope.bodyCount() > MIN_BODIES && !(changePending && side.is(pendingEnd));
             float floor = canRemove ? 0.05f * link : (float) (FEED_REMOVE * link);
             target = Math.max(target, Math.min(floor, feed));
         }
 
         float applied = target - feed;
         if (Math.abs(applied) < 1e-6f) return 0;
-        rope.setFeed(end, target);
+        rope.setFeed(side, target);
         rope.addLength(applied);
         return applied;
     }
 
-    private void requestInsert(int end, int k, ServerLevel serverLevel) {
+    private void requestInsert(Rope.Side end, int k, ServerLevel serverLevel) {
         changePending = true;
         pendingEnd = end;
         serverLevel.getServer().execute(() -> createInsertBodies(end, k, serverLevel));
     }
 
-    private void createInsertBodies(int end, int k, ServerLevel level) {
+    private void createInsertBodies(Rope.Side end, int k, ServerLevel level) {
         if (rope.isRemoved()) {
             changePending = false;
             return;
         }
 
         List<RopeSegment> segs = rope.getSegments();
-        RopeSegment feedSeg = segs.get(feedIndex(end, segs.size()));
-        LocalPosAndBodyId anchor = end == 0 ? feedSeg.pos0() : feedSeg.pos1();
-        LocalPosAndBodyId far = end == 0 ? feedSeg.pos1() : feedSeg.pos0();
+        RopeSegment feedSeg = segs.get(end.segment(segs.size()));
+        LocalPosAndBodyId anchor = (end.isStart()) ? feedSeg.pos0() : feedSeg.pos1();
+        LocalPosAndBodyId far = (end.isStart()) ? feedSeg.pos1() : feedSeg.pos0();
 
         VsiServerShipWorld world = VSGameUtilsKt.getShipObjectWorld(level);
         Vector3d anchorPos = RopeUtil.worldPos(world, anchor);
@@ -140,7 +136,7 @@ public class WinchHandler {
         Vector3d towardAnchor = new Vector3d(anchorPos).sub(farPos).div(d);
         // Taut rope: one link apart. Slack rope: spread evenly, so no body lands past the winch.
         double step = Math.min(rope.linkLength(), d / (k + 1));
-        Vector3d towardEnd1 = end == 0 ? new Vector3d(towardAnchor).negate() : towardAnchor;
+        Vector3d towardEnd1 = (end.isStart()) ? new Vector3d(towardAnchor).negate() : towardAnchor;
 
         BodyShapeData shape;
         try {
@@ -167,7 +163,7 @@ public class WinchHandler {
         this.pendingBodies = ids;
     }
 
-    private void applyInsert(int end, VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager, List<Long> created) {
+    private void applyInsert(Rope.Side end, VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager, List<Long> created) {
         this.pendingBodies = null;
 
         // The winch may have reeled in while the bodies were being created: only use as many as the feed
@@ -189,13 +185,13 @@ public class WinchHandler {
         int k = ids.size();
 
         List<RopeSegment> old = rope.getSegments();
-        int fi = feedIndex(end, old.size());
+        int fi = end.segment(old.size());
         RopeSegment feedSeg = old.get(fi);
 
         // The replacement chain, in rope order (posData0 toward posData1).
         List<RopeSegment> chain = new ArrayList<>(k + 1);
         LocalPosAndBodyId prev = feedSeg.pos0();
-        if (end == 0) {
+        if (end.isStart()) {
             // anchor0 -> newest (nearest the winch) ... -> first created -> far
             for (int j = k - 1; j >= 0; j--) {
                 LocalPosAndBodyId body = RopeUtil.bodyCentre(ids.get(j));
@@ -229,7 +225,7 @@ public class WinchHandler {
         serverLevel.getServer().execute(() -> manager.ropeChanged(rope));
     }
 
-    private void applyRemove(int end, int k, VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager) {
+    private void applyRemove(Rope.Side end, int k, VsiPhysLevel level, ServerLevel serverLevel, RopeManager manager) {
         List<RopeSegment> old = rope.getSegments();
         int n = old.size();
 
@@ -238,7 +234,7 @@ public class WinchHandler {
         List<Long> bodies = new ArrayList<>(k);
         int mergedIndex;
 
-        if (end == 0) {
+        if (end.isStart()) {
             gone = new ArrayList<>(old.subList(0, k + 1));
             for (int i = 0; i < k; i++) bodies.add(old.get(i).pos1().id());
             next.add(new RopeSegment(old.get(0).pos0(), old.get(k).pos1()));

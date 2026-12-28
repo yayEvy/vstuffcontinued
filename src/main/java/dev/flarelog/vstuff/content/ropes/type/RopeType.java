@@ -61,7 +61,7 @@ public record RopeType(List<ObjectNode> endJoints, List<ObjectNode> connectingJo
             ExpressionParser.parseTree(n.deepCopy(), new MapContext(JointValuesContext.SAMPLE.toMap()));
             return DataResult.success(n);
         } catch (Exception e) {
-            return DataResult.error(() -> "Bad joint expression: " + e.getMessage());
+            return DataResult.error(() -> "A joint definition is cooked: " + e.getMessage());
         }
     }
 

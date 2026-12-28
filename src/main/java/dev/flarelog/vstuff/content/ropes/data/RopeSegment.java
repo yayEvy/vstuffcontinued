@@ -26,6 +26,9 @@ public class RopeSegment {
 
     @Setter private CopyOnWriteArrayList<Either<Integer, VSJoint>> joints = new CopyOnWriteArrayList<>();
 
+    @Setter private double prevStretch = 0;
+    @Setter private int overloadTicks = 0;
+
     public Vector3d getRenderPos0(ClientLevel level) {
         return getRenderPos(level, pos0.id(), pos0.pos());
     }
