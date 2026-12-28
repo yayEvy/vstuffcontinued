@@ -48,42 +48,42 @@ public class MechanicalThrusterScenes {
         cscene.world().setKineticSpeed(thrusterSelection, 0);
         scene.idle(15);
 
-        scene.overlay().showText(60)
+        scene.overlay().showText(30)
                 .text("vstuff.ponder.thruster_ponder_1.text_1")
                 .pointAt(util.vector().topOf(thrusterPos))
                 .placeNearTarget();
 
-        scene.idle(80);
+        scene.idle(50);
 
         cscene.world().setKineticSpeed(thrusterSelection, 64);
 
-        scene.overlay().showText(80)
+        scene.overlay().showText(40)
                 .text("vstuff.ponder.thruster_ponder_1.text_2")
                 .pointAt(util.vector().blockSurface(thrusterPos, Direction.NORTH))
                 .placeNearTarget();
 
-        scene.idle(100);
+        scene.idle(60);
 
-        scene.overlay().showText(90)
+        scene.overlay().showText(40)
                 .text("vstuff.ponder.thruster_ponder_1.text_3")
                 .placeNearTarget();
 
         scene.idle(50);
 
-        scene.overlay().showText(150)
+        scene.overlay().showText(180)
                 .text("vstuff.ponder.thruster_ponder_1.text_4")
                 .placeNearTarget();
 
         BlockPos currentPos = liftThruster(scene, cscene, util, thrusterPos, thrusterPos.above(1), 64);
         drawLineToGround(scene, util, currentPos, 50);
-        scene.idle(60);
+        scene.idle(20);
 
         currentPos = liftThruster(scene, cscene, util, currentPos, thrusterPos.above(3), 64);
         drawLineToGround(scene, util, currentPos, 50);
-        scene.idle(60);
+        scene.idle(20);
 
         cscene.world().setKineticSpeed(util.select().position(currentPos), 0);
-        scene.idle(10);
+        scene.idle(40);
 
         scene.markAsFinished();
     }
@@ -129,6 +129,9 @@ public class MechanicalThrusterScenes {
                 ground,
                 ticks
         );
+
+        scene.idle(20);
+
     }
 
     public static void mechanicalThruster2(SceneBuilder scene, SceneBuildingUtil util) {
