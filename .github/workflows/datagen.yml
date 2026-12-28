@@ -36,6 +36,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Cache ForgeGradle Minecraft Files
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/forge_gradle/assets
+            ~/.gradle/caches/forge_gradle/minecraft_user_repo
+            ~/.gradle/caches/forge_gradle/mcp_repo
+            ~/.gradle/caches/forge_gradle/minecraft_repo
+          key: ${{ runner.os }}-fg-1.20.1-${{ hashFiles('gradle.properties', 'build.gradle', 'build.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-fg-1.20.1-
+
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 

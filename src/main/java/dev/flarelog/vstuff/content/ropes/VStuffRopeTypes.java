@@ -44,7 +44,7 @@ public class VStuffRopeTypes {
         );
 
 
-        String halfS = "spacing / 2";
+        String halfS = "(spacing / 2)";
         DynValVector3d tip = alongX(expr(halfS));
         DynValVector3d tail = alongX(expr("-" + halfS));
 
