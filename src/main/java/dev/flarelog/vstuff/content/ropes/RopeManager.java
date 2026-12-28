@@ -245,7 +245,7 @@ public class RopeManager extends SavedData {
 
         BlockPos pos = BlockPos.containing(at.x, at.y, at.z);
         RopeStyle style = rope.getStyle(this.level.registryAccess());
-        level.playSound(null, at.x, at.y, at.z, style.snapSound() == null ? style.breakSound() : style.snapSound(), SoundSource.BLOCKS, 1f, 0.8f); // TODO: Make data driven
+        level.playSound(null, at.x, at.y, at.z, style.snapSound().isEmpty() ? style.breakSound() : style.snapSound().get(), SoundSource.BLOCKS, 1f, 0.8f); // TODO: Make data driven
         RopeUtil.createRopeDrop(level, pos, rope.getStyleKey());
         RopeFactory.removeAndCleanupRope(rope, level);
     }

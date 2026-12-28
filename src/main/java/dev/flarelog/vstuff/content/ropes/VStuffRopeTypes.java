@@ -40,7 +40,7 @@ public class VStuffRopeTypes {
                         ),
                         SAG_FACTOR,
                         false
-                )
+                ).withStrength(new RopeStrength(15000.0, 30000.0, 2500.0, 4))
         );
 
 

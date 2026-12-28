@@ -24,7 +24,7 @@ import java.util.Objects;
 
 public class WinchBlockEntity extends KineticBlockEntity implements BlockEntityPhysicsListener, IRopeActor {
 
-    private volatile Rope.Side ropeEnd;
+    private volatile Rope.Side ropeEnd = Rope.Side.START;
     private volatile Integer ropeId = null;
 
     public WinchBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
