@@ -37,5 +37,10 @@
     }
   ],
   "sag": 0.08,
-  "selfCollision": false
+  "selfCollision": false,
+  "strength": {
+    "breakTension": 15000.0,
+    "damping": 2500.0,
+    "stiffness": 30000.0
+  }
 }
