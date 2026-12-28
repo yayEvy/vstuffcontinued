@@ -2,6 +2,7 @@ package dev.flarelog.vstuff.content.ropes;
 
 import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.type.RopeStrength;
 import dev.flarelog.vstuff.content.ropes.type.data.CapsuleShapeParams;
 import dev.flarelog.vstuff.content.ropes.type.data.DistanceJointParams;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
@@ -65,7 +66,7 @@ public class VStuffRopeTypes {
                         ),
                         SAG_FACTOR,
                         false
-                )
+                ).withStrength(new RopeStrength(15000.0, 30000.0, 2500.0, 4))
         );
     }
 

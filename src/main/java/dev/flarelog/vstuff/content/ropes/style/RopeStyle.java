@@ -3,15 +3,6 @@ package dev.flarelog.vstuff.content.ropes.style;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.data.worldgen.BootstapContext;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.infrastructure.data.provider.RopeLangProvider;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
@@ -19,6 +10,14 @@ import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
 import dev.flarelog.vstuff.internal.rendering.RopeRendererType;
 import dev.flarelog.vstuff.internal.utility.CodecUtil;
 import dev.flarelog.vstuff.internal.utility.TagUtils;
+import net.minecraft.core.Holder;
+import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +29,8 @@ public record RopeStyle (
         Holder<RopeRendererType> renderer,
         JsonObject rendererParams,      // parsed by the renderer on client
         SoundEvent placeSound,
-        SoundEvent breakSound
+        SoundEvent breakSound,
+        SoundEvent snapSound
 ) {
 
     public static Tag keyToTag(ResourceKey<RopeStyle> style) {
@@ -52,7 +52,8 @@ public record RopeStyle (
             RopeRendererType.CODEC.fieldOf("renderer").forGetter(RopeStyle::renderer),
             CodecUtil.JSON_OBJECT.fieldOf("rendererParams").forGetter(RopeStyle::rendererParams),
             SoundEvent.DIRECT_CODEC.optionalFieldOf("placeSound", SoundEvents.WOOL_PLACE).forGetter(RopeStyle::placeSound),
-            SoundEvent.DIRECT_CODEC.optionalFieldOf("breakSound", SoundEvents.WOOL_BREAK).forGetter(RopeStyle::breakSound)
+            SoundEvent.DIRECT_CODEC.optionalFieldOf("breakSound", SoundEvents.WOOL_BREAK).forGetter(RopeStyle::breakSound),
+            SoundEvent.DIRECT_CODEC.optionalFieldOf("snapSound", null).forGetter(RopeStyle::snapSound)
     ).apply(i, RopeStyle::new)); // codec of doom and despair
 
     public static class Builder {
@@ -63,11 +64,13 @@ public record RopeStyle (
         private JsonObject rendererParams;
         private SoundEvent placeSound;
         private SoundEvent breakSound;
+        private SoundEvent snapSound;
 
         public Builder() {
             this.categories = new ArrayList<>();
             this.placeSound = SoundEvents.WOOL_PLACE;
             this.breakSound = SoundEvents.WOOL_BREAK;
+            this.snapSound = SoundEvents.LEASH_KNOT_BREAK;
         }
 
         public Builder name(String rawName) {
@@ -127,14 +130,15 @@ public record RopeStyle (
         }
 
 
-        public Builder sounds(SoundEvent placeSound, SoundEvent breakSound) {
+        public Builder sounds(SoundEvent placeSound, SoundEvent breakSound, SoundEvent snapSound) {
             this.placeSound = placeSound;
             this.breakSound = breakSound;
+            this.snapSound = snapSound;
             return this;
         }
 
         public RopeStyle build() {
-            return new RopeStyle(name, rawName, categories, renderer, rendererParams, placeSound, breakSound);
+            return new RopeStyle(name, rawName, categories, renderer, rendererParams, placeSound, breakSound, snapSound);
         }
     }
 }

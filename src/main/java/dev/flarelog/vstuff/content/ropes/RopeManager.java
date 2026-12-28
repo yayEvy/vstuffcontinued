@@ -5,6 +5,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
+import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
 import dev.flarelog.vstuff.internal.utility.CodecUtil;
 import dev.flarelog.vstuff.internal.utility.RopeUtil;
@@ -19,7 +20,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -244,7 +244,8 @@ public class RopeManager extends SavedData {
         LOGGER.info("Rope {} snapped at {} (tension {})", rope.getRopeId(), at, rope.getTensionHandler().getMaxTension());
 
         BlockPos pos = BlockPos.containing(at.x, at.y, at.z);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f); // TODO: Make data driven
+        RopeStyle style = rope.getStyle(this.level.registryAccess());
+        level.playSound(null, at.x, at.y, at.z, style.snapSound() == null ? style.breakSound() : style.snapSound(), SoundSource.BLOCKS, 1f, 0.8f); // TODO: Make data driven
         RopeUtil.createRopeDrop(level, pos, rope.getStyleKey());
         RopeFactory.removeAndCleanupRope(rope, level);
     }
