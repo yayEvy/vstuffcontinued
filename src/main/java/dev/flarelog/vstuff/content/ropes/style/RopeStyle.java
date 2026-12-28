@@ -70,7 +70,7 @@ public record RopeStyle (
             this.categories = new ArrayList<>();
             this.placeSound = SoundEvents.WOOL_PLACE;
             this.breakSound = SoundEvents.WOOL_BREAK;
-            this.snapSound = SoundEvents.LEASH_KNOT_BREAK;
+            this.snapSound = null;
         }
 
         public Builder name(String rawName) {
