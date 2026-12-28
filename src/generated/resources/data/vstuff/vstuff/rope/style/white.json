@@ -13,5 +13,8 @@
   "renderer": "vstuff:solid_color",
   "rendererParams": {
     "hex": "#F9FFFE"
+  },
+  "snapSound": {
+    "sound_id": "minecraft:entity.item_frame.remove_item"
   }
 }

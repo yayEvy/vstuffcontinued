@@ -8,5 +8,8 @@
   "rendererParams": {
     "scale": 0.5,
     "texture": "minecraft:textures/block/green_wool.png"
+  },
+  "snapSound": {
+    "sound_id": "minecraft:entity.leash_knot.break"
   }
 }

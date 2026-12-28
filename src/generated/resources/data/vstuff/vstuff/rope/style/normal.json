@@ -8,5 +8,8 @@
   "rendererParams": {
     "scale": 1,
     "texture": "vstuff:textures/rope/rope_normal.png"
+  },
+  "snapSound": {
+    "sound_id": "minecraft:entity.leash_knot.break"
   }
 }
