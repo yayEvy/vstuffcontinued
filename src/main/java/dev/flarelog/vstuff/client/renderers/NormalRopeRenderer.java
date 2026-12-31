@@ -1,137 +1,113 @@
 package dev.flarelog.vstuff.client.renderers;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
-import org.joml.Vector3d;
-import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
-import dev.flarelog.vstuff.internal.rendering.RopeRenderContext;
 import dev.flarelog.vstuff.index.VStuffRenderTypes;
 import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
+import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
+import dev.flarelog.vstuff.internal.rendering.RopeMesh;
+import dev.flarelog.vstuff.internal.rendering.RopePath;
+import dev.flarelog.vstuff.internal.rendering.RopeShape;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3d;
 
-import static dev.flarelog.vstuff.internal.utility.RopeRenderUtils.*;
-
+/**
+ * Textured rope, round or rectangular. Renderer params:
+ * <pre>
+ * "texture":     texture for the whole rope, or the top and bottom faces of a rect           (required)
+ * "sideTexture": rect only: texture for the two thin side faces                               (default: texture)
+ * "scale":       how much of the texture's width to use, centred, from 0 to 1                 (default 1)
+ * "vScale":      texture repeats per block along the rope                                     (default 2.5)
+ * "roll":        "transport" (twist-free) or "body" (faces follow the rope bodies, for belts) (default transport)
+ * plus the shape params in {@link RopeShape}.
+ * </pre>
+ */
 public class NormalRopeRenderer implements IRopeRenderer {
 
+    public static final float DEFAULT_V_SCALE = 2.5f;
+    private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/misc/white.png");
+
     private final ResourceLocation texture;
-    private final float uMax;
+    private final @Nullable ResourceLocation sideTexture;
+    private final RopeShape shape;
+    private final float u0, u1;
+    private final float vScale;
+    private final RollSource roll;
+    private final int argb;
 
-
-    public NormalRopeRenderer(ResourceLocation texture, float uMax){
+    public NormalRopeRenderer(ResourceLocation texture, @Nullable ResourceLocation sideTexture, RopeShape shape,
+                              float uScale, float vScale, RollSource roll, int argb) {
         this.texture = texture;
-        this.uMax = uMax;
+        this.sideTexture = sideTexture;
+        this.shape = shape;
+        this.u0 = (1 - uScale) / 2;
+        this.u1 = u0 + uScale;
+        this.vScale = vScale;
+        this.roll = roll;
+        this.argb = argb;
+    }
+
+    public static NormalRopeRenderer fromParams(JsonObject params) {
+        ResourceLocation texture = ResourceLocation.bySeparator(params.get("texture").getAsString(), ':');
+        ResourceLocation sideTexture = params.has("sideTexture")
+                ? ResourceLocation.bySeparator(params.get("sideTexture").getAsString(), ':')
+                : null;
+        return new NormalRopeRenderer(texture, sideTexture, RopeShape.fromParams(params),
+                floatOr(params, "scale", 1f), floatOr(params, "vScale", DEFAULT_V_SCALE), rollOf(params), 0xFFFFFFFF);
+    }
+
+    /**
+     * A plain coloured rope: same shapes, white texture tinted with argb. Params: "hex" plus the shape params.
+     */
+    public static NormalRopeRenderer solidColour(int argb, JsonObject params) {
+        return new NormalRopeRenderer(WHITE, null, RopeShape.fromParams(params), 1f, 1f, rollOf(params), argb | 0xFF000000);
+    }
+
+    private static void renderKnots(VertexConsumer vc, Matrix4f matrix, RopePath path) {
+        int end = path.size() - 1;
+        RopeKnotRenderer.renderKnot(vc, matrix, path.point(0), path.light(0), path.tangent(0), path.up(0), path.side(0));
+        RopeKnotRenderer.renderKnot(vc, matrix, path.point(end), path.light(end),
+                new Vector3d(path.tangent(end)).negate(), path.up(end), new Vector3d(path.side(end)).negate());
+    }
+
+    static float floatOr(JsonObject params, String key, float fallback) {
+        return params.has(key) ? params.get(key).getAsFloat() : fallback;
+    }
+
+    static RollSource rollOf(JsonObject params) {
+        String roll = params.has("roll") ? params.get("roll").getAsString() : "transport";
+        return switch (roll) {
+            case "transport" -> RollSource.TRANSPORT;
+            case "body" -> RollSource.BODY;
+            default -> throw new IllegalArgumentException("Unknown rope roll: " + roll);
+        };
     }
 
     @Override
-    public void render(RopeRenderContext ctx, PoseStack pose, MultiBufferSource bufferSource, Vector3d[] curve, int[] light) {
-        renderNormalRope(pose, bufferSource.getBuffer(this.getRenderType()), curve, light,
-                ctx.startRelative(), ctx.endRelative(), ctx.prevStartRelative(), ctx.prevEndRelative());
+    public RollSource rollSource() {
+        return roll;
     }
 
     @Override
-    public RenderType getRenderType() {
-        return VStuffRenderTypes.ropeRenderer(this.texture);
-    }
+    public void render(RopePath path, PoseStack pose, MultiBufferSource buffers) {
+        PoseStack.Pose last = pose.last();
 
-    private void renderNormalRope(PoseStack poseStack, VertexConsumer vertexConsumer,
-                                  Vector3d[] curvePoints, int[] lightValues, Vector3d start, Vector3d end,
-                                  Vector3d prevStart, Vector3d prevEnd) {
-        Matrix4f matrix = poseStack.last().pose();
-
-        Vector3d overallDirection = new Vector3d(end).sub(start).normalize();
-        Vector3d up = new Vector3d();
-        Vector3d right = right(overallDirection, up);
-
-        Vector3d prevOverallDirection = new Vector3d(prevEnd).sub(prevStart).normalize();
-        Vector3d prevUp = new Vector3d();
-        Vector3d prevRight = right(prevOverallDirection, prevUp);
-
-        if (prevRight.dot(right) < 0) right.mul(-1);
-        right.lerp(prevRight, 1.0f - ORIENTATION_SMOOTH_FACTOR).normalize();
-        up = new Vector3d();
-        right.cross(overallDirection, up).normalize();
-
-
-        Vector3d[][] strips = new Vector3d[4][ROPE_CURVE_SEGMENTS + 1]; // top right, top left, bottom right, bottom left
-
-        double halfWidth = getRopeWidth() * 0.6f; // ah yes half
-        Vector3d rightScaled = new Vector3d(right).mul(halfWidth);
-        Vector3d upScaled = new Vector3d(up).mul(halfWidth);
-
-        for (int i = 0; i <= ROPE_CURVE_SEGMENTS; i++) {
-            Vector3d center = curvePoints[i];
-
-            strips[0][i] = v3dAddAdd(center, rightScaled, upScaled);
-            strips[1][i] = v3dSubAdd(center, rightScaled, upScaled);
-            strips[2][i] = v3dSubAdd(center, upScaled, rightScaled);
-            strips[3][i] = v3dSubSub(center, rightScaled, upScaled);
+        // Everything that uses the main texture first: the buffer source finishes it once a side buffer is asked for.
+        VertexConsumer main = buffers.getBuffer(VStuffRenderTypes.ropeRenderer(texture));
+        if (shape.kind() == RopeShape.Kind.ROUND) {
+            RopeMesh.tube(main, last, path, shape.radius(), shape.sides(), u0, u1, vScale, argb);
+        } else {
+            RopeMesh.box(main, last, path, shape.width(), shape.height(), RopeMesh.BoxFaces.TOP_BOTTOM, u0, u1, vScale, argb);
         }
+        if (VStuffConfigs.client().ropeKnots.get()) renderKnots(main, last.pose(), path);
 
-        renderRopeFaceWithGapFilling(vertexConsumer, matrix, strips[1], strips[0], up, curvePoints, lightValues);
-        renderRopeFaceWithGapFilling(vertexConsumer, matrix, strips[0], strips[2], right, curvePoints, lightValues);
-        renderRopeFaceWithGapFilling(vertexConsumer, matrix, strips[3], strips[1], neg(right), curvePoints, lightValues);
-        renderRopeFaceWithGapFilling(vertexConsumer, matrix, strips[2], strips[3], neg(up), curvePoints, lightValues);
-
-        if (VStuffConfigs.client().ropeKnots.get()) {
-
-            Vector3d startDirection = new Vector3d(curvePoints[1])
-                    .sub(curvePoints[0])
-                    .normalize();
-
-            Vector3d startUp = new Vector3d();
-            Vector3d startRight = right(startDirection, startUp);
-
-            RopeKnotRenderer.renderKnot(
-                    vertexConsumer,
-                    matrix,
-                    curvePoints[0],
-                    lightValues[0],
-                    startDirection,
-                    startUp,
-                    startRight
-            );
-        }
-    }
-
-    private void renderRopeFaceWithGapFilling(VertexConsumer vertexConsumer, Matrix4f matrix,
-                                              Vector3d[] strip1, Vector3d[] strip2, Vector3d normal,
-                                              Vector3d[] curvePoints, int[] lightValues) {
-        float uOffset = (1.0f - uMax) / 2.0f;
-
-        double[] cumulativeDistances = new double[ROPE_CURVE_SEGMENTS + 1];
-        cumulativeDistances[0] = 0;
-        for (int i = 0; i < ROPE_CURVE_SEGMENTS; i++) {
-            double segmentLength = curvePoints[i].distance(curvePoints[i + 1]);
-            cumulativeDistances[i + 1] = cumulativeDistances[i] + segmentLength;
-        }
-
-        for (int i = 0; i < ROPE_CURVE_SEGMENTS; i++) {
-            float vStart = (float) (cumulativeDistances[i] * NORMAL_ROPE_V_SCALE);
-            float vEnd = (float) (cumulativeDistances[i + 1] * NORMAL_ROPE_V_SCALE);
-
-            int lightStart = lightValues[i];
-            int lightEnd = lightValues[i + 1];
-
-            Vector3d v1 = strip1[i];
-            Vector3d v2 = strip2[i];
-            Vector3d v3 = strip1[i + 1];
-            Vector3d v4 = strip2[i + 1];
-
-            renderFace(vertexConsumer, matrix, v1, v2, v3, v4, vStart, vEnd, lightStart, lightEnd, normal, this.uMax);
-
-            Vector3d center1 = new Vector3d(v1).add(v2).mul(0.5);
-            Vector3d center2 = new Vector3d(v3).add(v4).mul(0.5);
-
-            addRopeVertex(vertexConsumer, matrix, center1, uOffset + this.uMax * 0.5f, vStart, lightStart, normal, 128);
-            addRopeVertex(vertexConsumer, matrix, v2, uOffset + this.uMax, vStart, lightStart, normal, 128);
-            addRopeVertex(vertexConsumer, matrix, center2, uOffset + this.uMax * 0.5f, vEnd, lightEnd, normal, 128);
-
-            addRopeVertex(vertexConsumer, matrix, v1, uOffset, vStart, lightStart, normal, 128);
-            addRopeVertex(vertexConsumer, matrix, center1, uOffset + this.uMax * 0.5f, vStart, lightStart, normal, 128);
-            addRopeVertex(vertexConsumer, matrix, center2, uOffset + this.uMax * 0.5f, vEnd, lightEnd, normal, 128);
+        if (shape.kind() == RopeShape.Kind.RECT) {
+            VertexConsumer side = sideTexture == null ? main : buffers.getBuffer(VStuffRenderTypes.ropeRenderer(sideTexture));
+            RopeMesh.box(side, last, path, shape.width(), shape.height(), RopeMesh.BoxFaces.SIDES, u0, u1, vScale, argb);
         }
     }
 }
