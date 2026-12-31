@@ -1,15 +1,12 @@
 package dev.flarelog.vstuff.content.physics.ships.nails;
 
 
-import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.index.VStuffBlocks;
 import dev.flarelog.vstuff.index.VStuffSounds;
 import dev.flarelog.vstuff.internal.utility.FixedConstraintUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -17,19 +14,11 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.util.ForgeSoundType;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3i;
-import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.api.ships.Ship;
-import org.valkyrienskies.mod.api.ValkyrienSkies;
-import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
 import org.valkyrienskies.mod.common.assembly.ShipAssembler;
-import org.valkyrienskies.mod.common.item.ShipAssemblerItem;
-import org.valkyrienskies.mod.common.item.VSBlockItem;
-import org.valkyrienskies.mod.common.item.VSItem;
 
 import java.util.HashMap;
 import java.util.Set;
@@ -45,69 +34,68 @@ public class NailItem extends BlockItem {
             VStuffSounds.NAIL_2.get(),
             VStuffSounds.NAIL_3.get()
     };
+    public static Supplier<SoundEvent> boxSupplier = NailItem::getRandomNailFromBox;
+    public static ForgeSoundType nailSoundType = new ForgeSoundType(
+            1.0f,
+            1.0f,
+            boxSupplier,
+            boxSupplier,
+            boxSupplier,
+            boxSupplier,
+            boxSupplier
+    );
+    public static HashMap<BlockPos, BlockPos> posMap = new HashMap<>();
 
-
-
-    public static SoundEvent getRandomNailFromBox(){
-         return boxOfNailSounds[(int)( Util.getMillis() % boxOfNailSounds.length )];
+    public NailItem(NailBlock pBlock, Properties pProperties) {
+        super(pBlock, pProperties);
     }
 
-    public static Supplier<SoundEvent> boxSupplier = new Supplier<SoundEvent>() {
-        @Override
-        public SoundEvent get() {
-            return getRandomNailFromBox();
-        }
-    };
-
-  public static HashMap<BlockPos,BlockPos> posMap= new HashMap<>();
-  public static Direction coolDirection;
-  public static BlockPos blockToBeNailedTo;
-  public NailItem(NailBlock pBlock, Properties pProperties) { super(pBlock, pProperties); }
-
-
-
+    public static SoundEvent getRandomNailFromBox() {
+        return boxOfNailSounds[(int) (Util.getMillis() % boxOfNailSounds.length)];
+    }
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
 
-            BlockPos clickedPos = context.getClickedPos();
-            Block block = context.getLevel().getBlockState(clickedPos).getBlock();
-            coolDirection = context.getClickedFace();
-            BlockPos nextPos = clickedPos.relative(coolDirection, 1);
-            blockToBeNailedTo = clickedPos;
-            Nail nail = Nail.grabThatNailOerThereSonny(clickedPos);
+        BlockPos clickedPos = context.getClickedPos();
+        Block block = context.getLevel().getBlockState(clickedPos).getBlock();
+
+        Direction face = context.getClickedFace();
+
+        BlockPos nextPos = clickedPos.relative(face, 1);
+        Nail nail = Nail.grabThatNailOerThereSonny(clickedPos);
 
 
-            if (block instanceof NailBlock) return InteractionResult.PASS;
+        if (block instanceof NailBlock) return InteractionResult.PASS;
 
-            if (nail == null) {
-                nail = Nail.newNail(0.0, coolDirection, clickedPos, nextPos);
+        if (nail == null) {
+            nail = Nail.newNail(0.0, face, clickedPos, nextPos);
+        }
+        posMap.put(nextPos, clickedPos);
+
+
+        if (Nail.grabThatNailOerThereSonny(clickedPos) != null && context.getPlayer().isShiftKeyDown()) {
+
+            if (nail.rotation + 7.5 > 360) {
+                nail.rotation = 0.0;
             }
-            posMap.put(nextPos, clickedPos);
 
+            nail.rotation += 7.5;
 
-            if (Nail.grabThatNailOerThereSonny(clickedPos) != null && context.getPlayer().isShiftKeyDown()) {
+            context.getPlayer().displayClientMessage(Component.literal("Rotation set to " + nail.rotation + " degrees").withStyle(ChatFormatting.GREEN), true);
+            return InteractionResult.PASS;
 
-                    if (nail.rotation + 7.5 > 360) {
-                        nail.rotation = 0.0;
-                    }
-
-                    nail.rotation += 7.5;
-
-                    context.getPlayer().displayClientMessage(Component.literal("Rotation set to " + nail.rotation + " degrees").withStyle(ChatFormatting.GREEN), true);
-                    return InteractionResult.PASS;
-
-            }
-            nail.direction = coolDirection;
+        }
+        nail.direction = face;
 
 
         super.useOn(context);
         if (context.getLevel() instanceof ServerLevel serverLevel) {
 
 
-                if (context.getLevel().getBlockState(nextPos).getBlock() instanceof NailBlock nailBlock) {
+            if (context.getLevel().getBlockState(nextPos).getBlock() instanceof NailBlock nailBlock) {
 
-                    nailBlock.nailId = nail.id;
+                nailBlock.nailId = nail.id;
 
 
 //                try {
@@ -119,31 +107,18 @@ public class NailItem extends BlockItem {
 
                 Ship nailHead = ShipAssembler.assembleToShip(serverLevel, Set.of(nextPos), 1);
 
-                    Vector3dc c = new Vector3d(nailHead.getTransform().getPositionInShip());
-                    BlockPos pos = new BlockPos((int) c.x(), (int) c.y(), (int) c.z());
+                Vector3dc c = new Vector3d(nailHead.getTransform().getPositionInShip());
+                BlockPos pos = new BlockPos((int) c.x(), (int) c.y(), (int) c.z());
 
-                    nail.nailHeadPos = pos;
+                nail.nailHeadPos = pos;
 
-                    FixedConstraintUtils.createFixedConstraint(serverLevel, clickedPos, nailHead, nail);
-
-                    System.out.println(getRandomNailFromBox());
-
-                }
+                FixedConstraintUtils.createFixedConstraint(serverLevel, clickedPos, nailHead, nail);
             }
+        }
 
 
         return InteractionResult.PASS;
     }
-
-    public static ForgeSoundType nailSoundType = new ForgeSoundType(
-            1.0f,
-            1.0f,
-            boxSupplier,
-            boxSupplier,
-            boxSupplier,
-            boxSupplier,
-            boxSupplier
-            );
 
 
 //    @Override
@@ -186,12 +161,9 @@ public class NailItem extends BlockItem {
 //        return InteractionResult.PASS;
 //    }
 
-
-
     public Nail getNail(Integer id) {
         return nails.get(id);
     }
-
 
 
 }

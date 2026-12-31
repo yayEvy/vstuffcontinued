@@ -1,16 +1,10 @@
 package dev.flarelog.vstuff.content.physics.ships.nails;
 
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
 import dev.flarelog.vstuff.index.VStuffShapes;
-import dev.flarelog.vstuff.internal.utility.FixedConstraintUtils;
-import dev.flarelog.vstuff.internal.utility.VSUtils;
-import lombok.Getter;
-import lombok.Setter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -22,32 +16,19 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.util.ForgeSoundType;
 import org.jetbrains.annotations.NotNull;
-import org.joml.Vector3d;
-import org.valkyrienskies.core.api.ships.Ship;
-import org.valkyrienskies.core.impl.shadow.Fi;
-import org.valkyrienskies.mod.api.ValkyrienSkies;
-import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
-import org.valkyrienskies.mod.common.assembly.ShipAssembler;
-import org.valkyrienskies.mod.common.item.ShipAssemblerItem;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
-import static com.simibubi.create.content.redstone.nixieTube.DoubleFaceAttachedBlock.FACE;
 import static dev.flarelog.vstuff.internal.utility.FixedConstraintUtils.updateFixedConstraintRotation;
 
 
@@ -184,9 +165,6 @@ public class NailBlock extends DirectionalBlock implements IWrenchable  {
     public boolean canBeReplaced(BlockState pState, BlockPlaceContext pUseContext) {
         return true;
     }
-
-
-
 
 
 
