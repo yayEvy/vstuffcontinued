@@ -4,11 +4,12 @@ import dev.flarelog.vstuff.content.physics.VSUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class NailManager extends SavedData {
@@ -16,8 +17,19 @@ public class NailManager extends SavedData {
     private final Map<Integer, NailTwo> nails = new HashMap<>();
     private final AtomicInteger idCounter = new AtomicInteger();
 
-    public static NailManager getInstance(ServerLevel level) {
+    public NailManager() {
+        
+    }
 
+    public NailManager(CompoundTag tag) {
+        ListTag nailsList = tag.getList("nails");
+        for (Tag nailTag : nailsList) {
+
+        }
+    }
+
+    public static NailManager getInstance(ServerLevel level) {
+        level.getDataStorage().computeIfAbsent()
     }
 
     public int addNail(ServerLevel level, BlockPos pos, Direction direction, double rotation) {
@@ -39,6 +51,25 @@ public class NailManager extends SavedData {
             }
         }
         return null;
+    }
+
+    public NailTwo getNailTargeting(Long shipId) {
+        for (NailTwo nail : nails.values()) {
+            if (Objects.equals(nail.targetShip, shipId)) {
+                return nail;
+            }
+        }
+        return null;
+    }
+
+    public List<NailTwo> getNailsOnShip(Long shipId) {
+        List<NailTwo> nailsOnShip = new ArrayList<>();
+        for (NailTwo nail : nails.values()) {
+            if (Objects.equals(nail.targetShip, shipId)) {
+                nailsOnShip.add(nail);
+            }
+        }
+        return nailsOnShip;
     }
 
     @Override
