@@ -33,8 +33,8 @@ public final class RopeMesh {
 
         Vector3d dirA = new Vector3d(), dirB = new Vector3d(), dirC = new Vector3d(), dirD = new Vector3d();
         for (int i = 0; i < path.size() - 1; i++) {
-            float v0 = (float) (path.distance(i) * vPerBlock);
-            float v1 = (float) (path.distance(i + 1) * vPerBlock);
+            float v0 = path.textureV(i, vPerBlock);
+            float v1 = path.textureV(i + 1, vPerBlock);
             for (int k = 0; k < sides; k++) {
                 float ua = u0 + (u1 - u0) * k / sides;
                 float ub = u0 + (u1 - u0) * (k + 1) / sides;
@@ -96,8 +96,8 @@ public final class RopeMesh {
         Vector3d a0 = new Vector3d(), b0 = new Vector3d(), a1 = new Vector3d(), b1 = new Vector3d();
         Vector3d n0 = new Vector3d(), n1 = new Vector3d();
         for (int i = 0; i < path.size() - 1; i++) {
-            float v0 = (float) (path.distance(i) * vPerBlock);
-            float v1 = (float) (path.distance(i + 1) * vPerBlock);
+            float v0 = path.textureV(i, vPerBlock);
+            float v1 = path.textureV(i + 1, vPerBlock);
             corner(path, i, aSide, aUp, a0);
             corner(path, i, bSide, bUp, b0);
             corner(path, i + 1, aSide, aUp, a1);

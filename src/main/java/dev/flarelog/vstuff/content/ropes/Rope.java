@@ -177,8 +177,13 @@ public class Rope {
 
         if (tensionHandler.checkTension(level, dt, serverLevel, manager, this)) return; // snapped: the server thread removes it
 
+        RopeUtil.applyDamping(this, level, dt);
+
         winchHandler.tick(level, serverLevel, manager);
 
+        if (this.getEnd0().isDirty() || this.getEnd1().isDirty()) {
+            RopeManager.get(serverLevel).setDirty();
+        }
     }
 
     public boolean allJointsCreated() {

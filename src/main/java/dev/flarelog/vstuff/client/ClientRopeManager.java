@@ -47,31 +47,58 @@ public class ClientRopeManager {
     @Getter
     private static final Map<Integer, Rope> clientConstraints = new ConcurrentHashMap<>();
     /**
-     * Each rope's first side vector from last frame, so its roll carries over instead of being rebuilt.
+     * Each rope's first frame from last frame, so its roll carries over instead of being rebuilt.
      */
-    private static final Map<Integer, Vector3d> lastSides = new ConcurrentHashMap<>();
+    private static final Map<Integer, Seed> lastSeeds = new ConcurrentHashMap<>();
+    /**
+     * Bodies added at each rope's start end minus bodies removed there, as seen by this client. Pins the texture.
+     */
+    private static final Map<Integer, Integer> startShifts = new ConcurrentHashMap<>();
 
     private static final Map<RopeStyle, IRopeRenderer> renderers = new IdentityHashMap<>();
 
     public static void addClientConstraint(Integer id, Rope rope) {
-        clientConstraints.put(id, rope);
+        Rope old = clientConstraints.put(id, rope);
+        if (old != null) startShifts.merge(id, startShiftBetween(old, rope), Integer::sum);
     }
 
     public static void removeClientConstraint(Integer constraintId) {
         if (constraintId == null) return;
         clientConstraints.remove(constraintId);
-        lastSides.remove(constraintId);
+        lastSeeds.remove(constraintId);
     }
 
     public static void clearAllClientConstraints() {
         clientConstraints.clear();
-        lastSides.clear();
+        lastSeeds.clear();
         Minecraft.getInstance().execute(renderers::clear);
     }
 
     private static RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
         Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
         return registry.get(styleKey);
+    }
+
+    /**
+     * How many places the bodies moved toward the end of the list from the old copy of a rope to the new one: the
+     * winch at the start end added (positive) or removed (negative) that many bodies. 0 if no body is shared.
+     */
+    private static int startShiftBetween(Rope old, Rope now) {
+        List<Long> before = old.getSegmentBodyIds();
+        List<Long> after = now.getSegmentBodyIds();
+        Map<Long, Integer> indexAfter = new java.util.HashMap<>();
+        for (int j = 0; j < after.size(); j++) indexAfter.put(after.get(j), j);
+        for (int i = 0; i < before.size(); i++) {
+            Integer j = indexAfter.get(before.get(i));
+            if (j != null) return j - i;
+        }
+        return 0;
+    }
+
+    /**
+     * The first point's side and tangent, from one frame to the next.
+     */
+    private record Seed(Vector3d side, Vector3d tangent) {
     }
 
     @Mod.EventBusSubscriber(modid = VStuff.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -146,9 +173,19 @@ public class ClientRopeManager {
             if (!anyInRange) return false;
 
             int samples = Math.max(1, Math.min(SAMPLES_PER_LINK, MAX_SAMPLES / Math.max(1, count - 1)));
-            RopePath path = RopePath.build(controls, ups, samples, lastSides.get(ropeId), level, cameraPos);
+            // Where each body sits along the rope's material: body j is link j - startShift. Pins the texture to the
+            // bodies, so it moves when winches move rope through. Anchors are worked out from the bodies.
+            double[] material = new double[count];
+            double link = rope.linkLength();
+            material[0] = material[count - 1] = Double.NaN;
+            int shift = startShifts.getOrDefault(ropeId, 0);
+            for (int j = 0; j < count - 2; j++) material[j + 1] = (j - shift) * link;
+
+            Seed seed = lastSeeds.get(ropeId);
+            RopePath path = RopePath.build(controls, ups, samples,
+                    seed == null ? null : seed.side(), seed == null ? null : seed.tangent(), material, level, cameraPos);
             if (path == null) return false;
-            lastSides.put(ropeId, new Vector3d(path.side(0)));
+            lastSeeds.put(ropeId, new Seed(new Vector3d(path.side(0)), new Vector3d(path.tangent(0))));
 
             poseStack.pushPose();
             renderer.render(path, poseStack, bufferSource);

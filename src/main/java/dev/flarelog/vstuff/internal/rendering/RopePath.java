@@ -29,20 +29,27 @@ public final class RopePath {
      * Spans shorter than this get one sample: smoothing them only adds vertices.
      */
     private static final double SHORT_SPAN = 0.05;
+    /**
+     * How much of the way the first frame turns toward "flat" (side level with the ground) each frame. Small, so it's
+     * invisible from one frame to the next, but it stops twist from building up over time.
+     */
+    private static final double SEED_RELAX = 0.05;
 
     private final Vector3d[] points;
     private final Vector3d[] tangents;
     private final Vector3d[] sides;
     private final Vector3d[] ups;
     private final double[] distances;
+    private final double[] material;
     private final int[] light;
 
-    private RopePath(Vector3d[] points, Vector3d[] tangents, Vector3d[] sides, Vector3d[] ups, double[] distances, int[] light) {
+    private RopePath(Vector3d[] points, Vector3d[] tangents, Vector3d[] sides, Vector3d[] ups, double[] distances, double[] material, int[] light) {
         this.points = points;
         this.tangents = tangents;
         this.sides = sides;
         this.ups = ups;
         this.distances = distances;
+        this.material = material;
         this.light = light;
     }
 
@@ -52,11 +59,15 @@ public final class RopePath {
      *                       entries where there is none. Pass null to use parallel transport everywhere.
      * @param samplesPerSpan points generated between two control points
      * @param seedSide       the first point's side vector from last frame, so the roll carries over. Null on the first frame.
+     * @param seedTangent    the first point's tangent from last frame, to carry seedSide over to this frame's tangent
+     * @param bodyMaterial   per control point, where that body sits along the rope's material in blocks (NaN for the
+     *                       anchors). Null to measure texture from the first anchor instead.
      * @param camera         camera position, to turn points back into world positions for light
      * @return null if the rope has no length to draw
      */
     public static @Nullable RopePath build(List<Vector3d> controls, @Nullable List<Vector3d> controlUps, int samplesPerSpan,
-                                           @Nullable Vector3d seedSide, BlockAndTintGetter level, Vec3 camera) {
+                                           @Nullable Vector3d seedSide, @Nullable Vector3d seedTangent, @Nullable double[] bodyMaterial,
+                                           BlockAndTintGetter level, Vec3 camera) {
         int n = controls.size();
         if (n < 2) return null;
 
@@ -98,18 +109,13 @@ public final class RopePath {
             tangents[i] = new Vector3d(next).sub(prev).normalize();
         }
 
-        // 3. Frames: parallel transport, seeded from last frame's side vector so the roll doesn't jump.
+        // 3. Frames: parallel transport along the rope, starting from last frame's first frame carried over in time.
         Vector3d[] sides = new Vector3d[m];
         Vector3d[] ups = new Vector3d[m];
-        Vector3d side = seedSide == null ? null : perpendicular(seedSide, tangents[0]);
-        sides[0] = side != null ? side : defaultSide(tangents[0]);
+        sides[0] = firstSide(seedSide, seedTangent, tangents[0]);
         ups[0] = new Vector3d(sides[0]).cross(tangents[0]).normalize();
-        Quaterniond turn = new Quaterniond();
         for (int i = 1; i < m; i++) {
-            // Turn last frame's side by the rotation that takes the previous tangent to this one.
-            Vector3d carried = turn.identity().rotateTo(tangents[i - 1], tangents[i]).transform(new Vector3d(sides[i - 1]));
-            Vector3d s = perpendicular(carried, tangents[i]);
-            sides[i] = s != null ? s : defaultSide(tangents[i]);
+            sides[i] = transport(sides[i - 1], tangents[i - 1], tangents[i]);
             ups[i] = new Vector3d(sides[i]).cross(tangents[i]).normalize();
         }
 
@@ -122,7 +128,10 @@ public final class RopePath {
             distances[i] = distances[i - 1] + points[i].distance(points[i - 1]);
         }
 
-        // 6. Light at each point. A point inside a solid block reads as dark, so borrow the brightest neighbour.
+        // 6. Material coordinate at each point, for the texture.
+        double[] material = materialCoordinates(bodyMaterial, n, distances, spanOf);
+
+        // 7. Light at each point. ...
         int[] light = new int[m];
         boolean[] solid = new boolean[m];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -133,7 +142,80 @@ public final class RopePath {
         }
         fillSolid(light, solid);
 
-        return new RopePath(points, tangents, sides, ups, distances, light);
+        return new RopePath(points, tangents, sides, ups, distances, material, light);
+    }
+
+    /**
+     * Each body keeps its material coordinate; points between two bodies are spread by arc length. An anchor's
+     * coordinate is the next body's minus the distance to it, so rope looks like it comes out of (or goes into) the
+     * anchor as a winch turns.
+     */
+    private static double[] materialCoordinates(@Nullable double[] bodyMaterial, int n, double[] distances, List<Integer> spanOf) {
+        int m = distances.length;
+        if (bodyMaterial == null || n < 3) return distances.clone(); // no bodies to pin to
+
+        // Arc length where each control point's span starts, and where the path ends.
+        double[] spanStart = new double[n];
+        java.util.Arrays.fill(spanStart, Double.NaN);
+        for (int i = m - 1; i >= 0; i--) spanStart[spanOf.get(i)] = distances[i];
+        spanStart[n - 1] = distances[m - 1];
+        for (int i = n - 2; i >= 0; i--) if (Double.isNaN(spanStart[i])) spanStart[i] = spanStart[i + 1]; // merged-away span
+
+        double[] coord = new double[n];
+        for (int i = 1; i < n - 1; i++) coord[i] = bodyMaterial[i];
+        coord[0] = coord[1] - (spanStart[1] - spanStart[0]);
+        coord[n - 1] = coord[n - 2] + (spanStart[n - 1] - spanStart[n - 2]);
+
+        double[] material = new double[m];
+        for (int i = 0; i < m; i++) {
+            int span = Math.min(spanOf.get(i), n - 2);
+            double start = spanStart[span], end = spanStart[span + 1];
+            double f = end > start ? (distances[i] - start) / (end - start) : 0;
+            material[i] = coord[span] + (coord[span + 1] - coord[span]) * f;
+        }
+        return material;
+    }
+
+    /**
+     * The first frame's side vector. Last frame's is turned by the rotation that took last frame's first tangent to
+     * this one, so the roll follows the rope through time the same way it follows it along its length. Projecting it
+     * instead flipped the whole rope over when the end near the anchor swung past it. Then it is nudged a little toward
+     * flat, so twist from the rope's motion can't build up into a slow full turn.
+     */
+    private static Vector3d firstSide(@Nullable Vector3d seedSide, @Nullable Vector3d seedTangent, Vector3d tangent) {
+        if (seedSide == null || seedTangent == null) return defaultSide(tangent);
+        Vector3d side = transport(seedSide, seedTangent, tangent);
+
+        if (Math.abs(tangent.y) < 0.9) {
+            Vector3d flat = defaultSide(tangent);
+            if (flat.dot(side) < 0) flat.negate(); // a rope looks the same rolled half a turn: turn the short way
+            Vector3d relaxed = perpendicular(new Vector3d(side).lerp(flat, SEED_RELAX), tangent);
+            if (relaxed != null) side = relaxed;
+        }
+        return side;
+    }
+
+    /**
+     * Texture V at a point, for a texture repeating vPerBlock times per block. It follows the rope's material, not
+     * the distance from the first anchor, so it moves along with the bodies when winches move rope through. Offset by
+     * a whole number of repeats to stay small, so float precision holds however much rope has passed through.
+     */
+    public float textureV(int i, float vPerBlock) {
+        double base = Math.floor(material[0] * vPerBlock);
+        return (float) (material[i] * vPerBlock - base);
+    }
+
+    /**
+     * Carries a side vector from a point with tangent {@code from} to one with tangent {@code to}, without twisting it.
+     * For a hairpin (the tangent turns almost all the way round) the rotation between the tangents has no
+     * well-defined axis and would spin the frame, so the side is just kept and made perpendicular again.
+     */
+    private static Vector3d transport(Vector3d side, Vector3d from, Vector3d to) {
+        Vector3d carried = from.dot(to) > -0.9
+                ? new Quaterniond().rotateTo(from, to).transform(new Vector3d(side))
+                : new Vector3d(side);
+        Vector3d s = perpendicular(carried, to);
+        return s != null ? s : defaultSide(to);
     }
 
     private static void addPoint(List<Vector3d> pts, List<Integer> spanOf, List<Double> fracOf, Vector3d p, int span, double frac) {

@@ -2,12 +2,14 @@ package dev.flarelog.vstuff.internal.utility;
 
 import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.VStuff;
+import dev.flarelog.vstuff.content.ropes.Rope;
+import dev.flarelog.vstuff.content.ropes.RopeManager;
 import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
 import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyle;
 import dev.flarelog.vstuff.content.ropes.style.RopeStyleManager;
-import dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
+import dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext;
 import dev.flarelog.vstuff.index.VStuffItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -23,12 +25,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
-import dev.flarelog.vstuff.content.ropes.Rope;
-import dev.flarelog.vstuff.content.ropes.RopeManager;
+import org.joml.Vector3dc;
 import org.valkyrienskies.core.api.bodies.PhysVsBody;
 import org.valkyrienskies.core.api.bodies.ServerVsBody;
+import org.valkyrienskies.core.api.bodies.shape.BodyShapeData;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.world.PhysLevel;
 import org.valkyrienskies.core.internal.joints.VSJoint;
@@ -41,6 +44,9 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class RopeUtil {
+
+    public static double BODY_LINEAR_DAMPING = 0.5;
+    public static double BODY_ANGULAR_DAMPING = 8.0;
 
     public static void addStyleToTag(ItemStack stack, ResourceKey<RopeStyle> style) {
         stack.getOrCreateTag().put("style", RopeStyle.keyToTag(style));
@@ -101,7 +107,6 @@ public class RopeUtil {
                 .append(Component.translatable("ropestyle." + location.getNamespace() + "." + location.getPath())) // this should always be the correct translation key
                 .append(")");
     }
-
 
     public static double getDistanceToRope(Vec3 eyePos, Vec3 lookVec, Vector3d ropeStart, Vector3d ropeEnd, double maxDistance) {
         Vec3 start = new Vec3(ropeStart.x, ropeStart.y, ropeStart.z);
@@ -232,7 +237,9 @@ public class RopeUtil {
         updateSegmentJoints(level, s, buildJoints(rope.getType(), s, index, segs.size(), rope.contextFor(index, segs.size())));
     }
 
-    /** Builds and adds the joints of segments [from, to) of the given list. A joint VS refuses is logged and skipped. */
+    /**
+     * Builds and adds the joints of segments [from, to) of the given list. A joint VS refuses is logged and skipped.
+     */
     public static void addJoints(Rope rope, VsiPhysLevel level, List<RopeSegment> segs, int from, int to) {
         int count = segs.size();
         for (int i = from; i < to; i++) {
@@ -259,6 +266,37 @@ public class RopeUtil {
         }
     }
 
+    /**
+     * Damping (capped at 90% of the motion per step)
+     */
+    public static void applyDamping(Rope rope, VsiPhysLevel level, double dt) {
+        if (dt <= 0) return;
+        double linear = Math.min(BODY_LINEAR_DAMPING, 0.9 / dt);
+        double angular = Math.min(BODY_ANGULAR_DAMPING, 0.9 / dt);
+
+        Matrix3d rotation = new Matrix3d();
+        Matrix3d worldInertia = new Matrix3d();
+        Matrix3d rotationT = new Matrix3d();
+        Vector3d force = new Vector3d();
+        Vector3d torque = new Vector3d();
+        for (Long id : rope.getSegmentBodyIds()) {
+            PhysVsBody body = level.getBodyById(id);
+            if (body == null) continue;
+
+            Vector3dc v = body.getKinematics().getVelocity();
+            Vector3dc w = body.getKinematics().getAngularVelocity();
+            double mass = body.getInertiaData().getMass();
+
+            // F = -c m v
+            body.applyWorldForce(force.set(v).mul(-linear * mass), body.getKinematics().getPosition());
+
+            // tau = -c I_world w, with I_world = R I_body R^T
+            body.getKinematics().getTransform().getRotation().get(rotation);
+            worldInertia.set(rotation).mul(body.getInertiaData().getInertiaTensor()).mul(rotationT.set(rotation).transpose());
+            body.applyWorldTorque(worldInertia.transform(torque.set(w)).mul(-angular));
+        }
+    }
+
     public static boolean applyCollisionFilter(Rope rope, VsiPhysLevel level) {
         if (rope.getType().selfCollision()) return true;
         List<Long> ids = rope.getSegmentBodyIds();
@@ -269,5 +307,17 @@ public class RopeUtil {
             }
         }
         return true;
+    }
+
+    public static Matrix3d boxInertia(double mass, BodyShapeData shape) {
+        var aabb = shape.getAabb();
+        double x = aabb.maxX() - aabb.minX();
+        double y = aabb.maxY() - aabb.minY();
+        double z = aabb.maxZ() - aabb.minZ();
+        return new Matrix3d().scaling(
+                mass * (y * y + z * z) / 12,
+                mass * (x * x + z * z) / 12,
+                mass * (x * x + y * y) / 12
+        );
     }
 }
