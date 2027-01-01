@@ -66,11 +66,13 @@ public class ClientRopeManager {
         if (constraintId == null) return;
         clientConstraints.remove(constraintId);
         lastSeeds.remove(constraintId);
+        startShifts.remove(constraintId);
     }
 
     public static void clearAllClientConstraints() {
         clientConstraints.clear();
         lastSeeds.clear();
+        startShifts.clear();
         Minecraft.getInstance().execute(renderers::clear);
     }
 

@@ -46,7 +46,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class RopeUtil {
 
     public static double BODY_LINEAR_DAMPING = 0.5;
-    public static double BODY_ANGULAR_DAMPING = 8.0;
+    public static double BODY_ANGULAR_DAMPING = 50.0;
 
     public static void addStyleToTag(ItemStack stack, ResourceKey<RopeStyle> style) {
         stack.getOrCreateTag().put("style", RopeStyle.keyToTag(style));

@@ -12,6 +12,7 @@ public class VStuffRopeCategories {
         register(ctx, "basic_styles", new RopeCategory("Basic Styles", 0));
         register(ctx, "wool_styles", new RopeCategory("Wool Styles", 1));
         register(ctx, "color_styles", new RopeCategory("Color Styles", 2));
+        register(ctx, "uncategorized", new RopeCategory("Uncategorized", 99));
     }
 
     private static void register(BootstapContext<RopeCategory> ctx, String name, RopeCategory style) {

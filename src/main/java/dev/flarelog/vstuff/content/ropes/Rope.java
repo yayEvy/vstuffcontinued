@@ -179,11 +179,11 @@ public class Rope {
 
         RopeUtil.applyDamping(this, level, dt);
 
-        winchHandler.tick(level, serverLevel, manager);
-
         if (this.getEnd0().isDirty() || this.getEnd1().isDirty()) {
             RopeManager.get(serverLevel).setDirty();
         }
+
+        winchHandler.tick(level, serverLevel, manager);
     }
 
     public boolean allJointsCreated() {
