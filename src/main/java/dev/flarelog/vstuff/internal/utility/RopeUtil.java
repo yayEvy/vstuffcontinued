@@ -24,6 +24,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
@@ -38,6 +41,7 @@ import org.valkyrienskies.core.internal.joints.VSJoint;
 import org.valkyrienskies.core.internal.joints.VSJointPose;
 import org.valkyrienskies.core.internal.world.VsiPhysLevel;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -47,6 +51,8 @@ public class RopeUtil {
 
     public static double BODY_LINEAR_DAMPING = 0.5;
     public static double BODY_ANGULAR_DAMPING = 50.0;
+
+    private static final double PICK_RADIUS = 0.25;
 
     public static void addStyleToTag(ItemStack stack, ResourceKey<RopeStyle> style) {
         stack.getOrCreateTag().put("style", RopeStyle.keyToTag(style));
@@ -108,53 +114,92 @@ public class RopeUtil {
                 .append(")");
     }
 
-    public static double getDistanceToRope(Vec3 eyePos, Vec3 lookVec, Vector3d ropeStart, Vector3d ropeEnd, double maxDistance) {
-        Vec3 start = new Vec3(ropeStart.x, ropeStart.y, ropeStart.z);
-        Vec3 end = new Vec3(ropeEnd.x, ropeEnd.y, ropeEnd.z);
-        double minDistanceToRope = Double.MAX_VALUE;
-
-        for (double t = 0; t <= maxDistance; t += 0.5) {
-            Vec3 rayPoint = eyePos.add(lookVec.scale(t));
-            Vec3 ropeVec = end.subtract(start);
-            Vec3 startToRay = rayPoint.subtract(start);
-            double ropeLength = ropeVec.length();
-            if (ropeLength < 0.01) continue;
-
-            double projection = startToRay.dot(ropeVec) / (ropeLength * ropeLength);
-            projection = Math.max(0, Math.min(1, projection));
-
-            Vec3 closestPointOnRope = start.add(ropeVec.scale(projection));
-            double distanceToRope = rayPoint.distanceTo(closestPointOnRope);
-            minDistanceToRope = Math.min(minDistanceToRope, distanceToRope);
-        }
-
-        return minDistanceToRope;
-    }
+    public record RopeHit(Rope rope, int segment, double distance, Vector3d point) {}
 
     public static @Nullable Integer findRopeId(ServerLevel level, Player player) {
-        Rope rope = findPhysRope(level, player);
-        return rope == null ? null : rope.getRopeId();
+        RopeHit hit = raycastRope(level, player);
+        return hit == null ? null : hit.rope().getRopeId();
     }
 
     public static @Nullable Rope findPhysRope(ServerLevel level, Player player) {
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getViewVector(1.0f);
-        double maxDistance = player.getBlockReach();
-        double minDistance = Double.MAX_VALUE;
-        Rope closest = null;
+        RopeHit hit = raycastRope(level, player);
+        return hit == null ? null : hit.rope();
+    }
 
+    /**
+     * The rope the player is looking at: the first one along their view within reach, not through blocks. Tests every
+     * segment between the anchors and body centres, so it follows the rope's actual shape.
+     */
+    public static @Nullable RopeHit raycastRope(ServerLevel level, Player player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0f);
+        double reach = player.getBlockReach();
+
+        // Stop at the first block in the way.
+        Vec3 end = eye.add(look.scale(reach));
+        BlockHitResult block = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (block.getType() != HitResult.Type.MISS) reach = block.getLocation().distanceTo(eye);
+
+        Vector3d rayStart = new Vector3d(eye.x, eye.y, eye.z);
+        Vector3d rayEnd = new Vector3d(look.x, look.y, look.z).mul(reach).add(rayStart);
+
+        VsiServerShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld(level);
+        RopeHit best = null;
         for (Rope rope : RopeManager.get(level).getRopeList()) {
-            Vector3d a = rope.getPosData0().getWorldPos(level);
-            Vector3d b = rope.getPosData1().getWorldPos(level);
+            List<RopeSegment> segments = rope.getSegments();
+            for (int i = 0; i < segments.size(); i++) {
+                Vector3d a = serverWorldPos(shipWorld, segments.get(i).pos0());
+                Vector3d b = serverWorldPos(shipWorld, segments.get(i).pos1());
+                double[] st = closestParams(rayStart, rayEnd, a, b);
+                Vector3d onRay = new Vector3d(rayStart).lerp(rayEnd, st[0]);
+                Vector3d onRope = new Vector3d(a).lerp(b, st[1]);
+                if (onRay.distance(onRope) > PICK_RADIUS) continue;
 
-            double dist = getDistanceToRope(eyePos, lookVec, a, b, maxDistance);
-            if (dist < minDistance && dist <= 1.0) {
-                minDistance = dist;
-                closest = rope;
+                double along = st[0] * reach;
+                if (best == null || along < best.distance()) best = new RopeHit(rope, i, along, onRope);
             }
         }
+        return best;
+    }
 
-        return closest;
+    /** World position of a rope point on the server: world, ship or rope body. */
+    private static Vector3d serverWorldPos(VsiServerShipWorld shipWorld, LocalPosAndBodyId p) {
+        if (p.id() == null) return new Vector3d(p.pos());
+        ServerVsBody body = shipWorld.getAllBodies().getById(p.id());
+        if (body == null) return new Vector3d(p.pos());
+        return body.getKinematics().getTransform().getToWorld().transformPosition(p.pos(), new Vector3d());
+    }
+
+    /**
+     * Parameters (s, t), each from 0 to 1, of the closest points between segments p0-p1 and q0-q1.
+     * Standard closest-points-between-segments, clamped to both segments.
+     */
+    private static double[] closestParams(Vector3d p0, Vector3d p1, Vector3d q0, Vector3d q1) {
+        Vector3d d1 = new Vector3d(p1).sub(p0), d2 = new Vector3d(q1).sub(q0), r = new Vector3d(p0).sub(q0);
+        double a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r);
+        double s, t;
+        if (a < 1e-12 && e < 1e-12) return new double[]{0, 0};
+        if (a < 1e-12) {
+            s = 0;
+            t = clampToBetweenZeroAndOne(f / e);
+        } else {
+            double c = d1.dot(r);
+            if (e < 1e-12) {
+                t = 0;
+                s = clampToBetweenZeroAndOne(-c / a);
+            } else {
+                double b = d1.dot(d2), denom = a * e - b * b;
+                s = denom > 1e-12 ? clampToBetweenZeroAndOne((b * f - c * e) / denom) : 0;
+                t = (b * s + f) / e;
+                if (t < 0) { t = 0; s = clampToBetweenZeroAndOne(-c / a); }
+                else if (t > 1) { t = 1; s = clampToBetweenZeroAndOne((b - c) / a); }
+            }
+        }
+        return new double[]{s, t};
+    }
+
+    private static double clampToBetweenZeroAndOne(double v) {
+        return Math.max(0, Math.min(1, v));
     }
 
     public static void playSound(ServerLevel serverLevel, BlockPos pos, SoundEvent sound) {
