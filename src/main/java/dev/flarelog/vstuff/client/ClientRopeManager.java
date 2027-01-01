@@ -152,36 +152,44 @@ public class ClientRopeManager {
             boolean bodyRoll = renderer.rollSource() == IRopeRenderer.RollSource.BODY;
             Vector3d localUp = bodyRoll ? bodyUpAxis(rope.getType().bodyData().orientation()) : null;
 
-            // Rope points in order: anchor 0, every body centre, anchor 1.
+            // Rope points in order: anchor 0, every body centre, anchor 1. A body the client hasn't got yet (the rope
+            // packet and VS's body sync arrive separately) or that is still at a default position is skipped for
+            // this frame, so the rope doesn't shoot off to the world origin.
             int count = segments.size() + 1;
+            double link = rope.linkLength();
+            double maxJump = 4 * link + 2; // no real body is this far from the last point kept
+            int shift = startShifts.getOrDefault(ropeId, 0);
+
             List<Vector3d> controls = new ArrayList<>(count);
             List<Vector3d> ups = bodyRoll ? new ArrayList<>(count) : null;
+            List<Double> materialList = new ArrayList<>(count);
+            Vector3d lastWorld = null;
             boolean anyInRange = false;
             for (int i = 0; i < count; i++) {
+                boolean anchor = i == 0 || i == count - 1;
                 LocalPosAndBodyId p = i == 0 ? segments.get(0).pos0() : segments.get(i - 1).pos1();
-                Vector3d world = renderPos(shipWorld, p);
+
+                Vector3d world = anchor ? renderPos(shipWorld, p) : bodyRenderPos(shipWorld, p);
+                if (world == null) continue;                                              // body not on the client yet
+                if (!anchor && lastWorld != null && world.distance(lastWorld) > maxJump)
+                    continue; // not a real position yet
                 // Still in shipyard space: the ship isn't loaded on the client yet.
                 if (VSGameUtilsKt.isBlockInShipyard(level, world.x, world.y, world.z)) return false;
+                lastWorld = new Vector3d(world);
 
                 Vector3d relative = world.sub(cameraPos.x, cameraPos.y, cameraPos.z);
                 if (relative.lengthSquared() <= maxDistSq) anyInRange = true;
                 controls.add(relative);
-
-                if (ups != null) {
-                    boolean anchor = i == 0 || i == count - 1;
-                    ups.add(anchor ? null : bodyUp(shipWorld, p.id(), localUp));
-                }
+                // Body j = i - 1 is link j - shift of the rope's material; anchors are worked out from the bodies.
+                materialList.add(anchor ? Double.NaN : (i - 1 - shift) * link);
+                if (ups != null) ups.add(anchor ? null : bodyUp(shipWorld, p.id(), localUp));
             }
-            if (!anyInRange) return false;
+            if (!anyInRange || controls.size() < 2) return false;
 
-            int samples = Math.max(1, Math.min(SAMPLES_PER_LINK, MAX_SAMPLES / Math.max(1, count - 1)));
-            // Where each body sits along the rope's material: body j is link j - startShift. Pins the texture to the
-            // bodies, so it moves when winches move rope through. Anchors are worked out from the bodies.
-            double[] material = new double[count];
-            double link = rope.linkLength();
-            material[0] = material[count - 1] = Double.NaN;
-            int shift = startShifts.getOrDefault(ropeId, 0);
-            for (int j = 0; j < count - 2; j++) material[j + 1] = (j - shift) * link;
+            double[] material = new double[materialList.size()];
+            for (int k = 0; k < material.length; k++) material[k] = materialList.get(k);
+
+            int samples = Math.max(1, Math.min(SAMPLES_PER_LINK, MAX_SAMPLES / Math.max(1, controls.size() - 1)));
 
             Seed seed = lastSeeds.get(ropeId);
             RopePath path = RopePath.build(controls, ups, samples,
@@ -193,6 +201,16 @@ public class ClientRopeManager {
             renderer.render(path, poseStack, bufferSource);
             poseStack.popPose();
             return true;
+        }
+
+        /**
+         * World position of a rope body this frame, or null if the client doesn't have that body yet.
+         */
+        private static @Nullable Vector3d bodyRenderPos(VsiClientShipWorld shipWorld, LocalPosAndBodyId p) {
+            if (p.id() == null) return null;
+            ClientVsBody body = shipWorld.getAllBodies().getById(p.id());
+            if (body == null) return null;
+            return body.getRenderTransform().getToWorld().transformPosition(p.pos(), new Vector3d());
         }
 
         /**

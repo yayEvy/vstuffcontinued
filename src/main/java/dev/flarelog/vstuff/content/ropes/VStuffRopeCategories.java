@@ -18,6 +18,4 @@ public class VStuffRopeCategories {
     private static void register(BootstapContext<RopeCategory> ctx, String name, RopeCategory style) {
         ctx.register(ResourceKey.create(VStuffRegistries.ROPE_CATEGORY, VStuff.asResource(name)), style);
     }
-
-
 }
