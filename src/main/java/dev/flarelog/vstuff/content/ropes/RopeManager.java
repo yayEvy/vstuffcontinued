@@ -13,6 +13,7 @@ import dev.flarelog.vstuff.network.VStuffPackets;
 import dev.flarelog.vstuff.network.packets.rope.AddRopePacket;
 import dev.flarelog.vstuff.network.packets.rope.ClearAllRopesPacket;
 import dev.flarelog.vstuff.network.packets.rope.RemoveRopePacket;
+import dev.flarelog.vstuff.network.packets.rope.UpdateRopeBodiesPacket;
 import lombok.RequiredArgsConstructor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -252,8 +253,7 @@ public class RopeManager extends SavedData {
 
     public void ropeChanged(Rope rope) {
         if (rope.getRopeId() == null || !ropes.containsKey(rope.getRopeId())) return;
-        VStuffPackets.channel().send(PacketDistributor.DIMENSION.with(level::dimension), new AddRopePacket(rope));
+        VStuffPackets.channel().send(PacketDistributor.DIMENSION.with(level::dimension), new UpdateRopeBodiesPacket(rope));
         setDirty();
     }
-
 }

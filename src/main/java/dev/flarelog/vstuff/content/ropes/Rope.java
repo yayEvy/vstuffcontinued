@@ -60,7 +60,7 @@ public class Rope {
     @Getter private volatile boolean removed = false;
     @Getter @Setter private volatile boolean breaking = false;
 
-    private volatile float length;
+    @Getter @Setter private volatile float length;
     private final float spacing;
 
     private final FeedState end0;
@@ -180,7 +180,7 @@ public class Rope {
         RopeUtil.applyDamping(this, level, dt);
 
         if (this.getEnd0().isDirty() || this.getEnd1().isDirty()) {
-            RopeManager.get(serverLevel).setDirty();
+            manager.setDirty();
         }
 
         winchHandler.tick(level, serverLevel, manager);

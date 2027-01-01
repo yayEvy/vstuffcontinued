@@ -21,8 +21,11 @@ import static dev.flarelog.vstuff.internal.utility.RopeUtil.physWorldPos;
 @Getter
 public class TensionHandler {
 
+    private static final int GRACE_PERIOD = 180;
+
     private volatile float maxTension = 0;
-    
+    private int graceTicks = GRACE_PERIOD;
+
     public TensionHandler() {
     }
 
@@ -34,12 +37,14 @@ public class TensionHandler {
         int n = segs.size();
 
         float max = 0;
+        boolean missing = false;
         for (int i = 0; i < n; i++) {
             RopeSegment s = segs.get(i);
             Vector3d p0 = physWorldPos(level, s.pos0());
             Vector3d p1 = physWorldPos(level, s.pos1());
             if (p0 == null || p1 == null) {
                 s.overloadTicks(0);
+                missing = true;
                 continue;
             }
 
@@ -53,6 +58,11 @@ public class TensionHandler {
             double tension = strength.tension(stretch, rate);
             max = (float) Math.max(max, tension);
 
+            if (graceTicks > 0) {          // still settling: measure, but don't count towards a break
+                s.overloadTicks(0);
+                continue;
+            }
+
             s.overloadTicks(tension > strength.breakTension() ? s.overloadTicks() + 1 : 0);
             if (s.overloadTicks() >= strength.breakTicks()) {
                 rope.setBreaking(true);
@@ -62,6 +72,7 @@ public class TensionHandler {
                 return true;
             }
         }
+        graceTicks = missing ? GRACE_PERIOD : Math.max(0, graceTicks - 1);
         maxTension = max;
         return false;
     }

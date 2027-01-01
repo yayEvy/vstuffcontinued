@@ -59,7 +59,7 @@ public class ClientRopeManager {
 
     public static void addClientConstraint(Integer id, Rope rope) {
         Rope old = clientConstraints.put(id, rope);
-        if (old != null) startShifts.merge(id, startShiftBetween(old, rope), Integer::sum);
+        if (old != null) startShifts.merge(id, startShiftBetween(old.getSegmentBodyIds(), rope.getSegmentBodyIds()), Integer::sum);
     }
 
     public static void removeClientConstraint(Integer constraintId) {
@@ -76,18 +76,25 @@ public class ClientRopeManager {
         Minecraft.getInstance().execute(renderers::clear);
     }
 
+    public static void updateBodies(int id, List<Long> bodyIds, float length) {
+        Rope rope = clientConstraints.get(id);
+        if (rope == null) return;
+
+        startShifts.merge(id, startShiftBetween(rope.getSegmentBodyIds(), bodyIds), Integer::sum);
+        rope.setSegments(RopeSegment.chain(rope.getPosData0(), bodyIds, rope.getPosData1()));
+        rope.setLength(length);
+    }
+
     private static RopeStyle getClientStyle(ClientLevel level, ResourceKey<RopeStyle> styleKey) {
         Registry<RopeStyle> registry = level.registryAccess().registryOrThrow(VStuffRegistries.ROPE_STYLE);
         return registry.get(styleKey);
     }
 
     /**
-     * How many places the bodies moved toward the end of the list from the old copy of a rope to the new one: the
-     * winch at the start end added (positive) or removed (negative) that many bodies. 0 if no body is shared.
+     * How many places the bodies moved toward the end of the list from one body list to the next: the winch at the
+     * start end added (positive) or removed (negative) that many bodies. 0 if no body is shared.
      */
-    private static int startShiftBetween(Rope old, Rope now) {
-        List<Long> before = old.getSegmentBodyIds();
-        List<Long> after = now.getSegmentBodyIds();
+    private static int startShiftBetween(List<Long> before, List<Long> after) {
         Map<Long, Integer> indexAfter = new java.util.HashMap<>();
         for (int j = 0; j < after.size(); j++) indexAfter.put(after.get(j), j);
         for (int i = 0; i < before.size(); i++) {
