@@ -3,7 +3,6 @@
     "vstuff:wool_styles"
   ],
   "name": "ropestyle.vstuff.magenta_wool",
-  "rawName": "Magenta Wool",
   "renderer": "vstuff:normal",
   "rendererParams": {
     "scale": 0.5,

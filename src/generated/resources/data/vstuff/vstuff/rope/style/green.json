@@ -9,7 +9,6 @@
   "placeSound": {
     "sound_id": "minecraft:entity.item_frame.add_item"
   },
-  "rawName": "Green",
   "renderer": "vstuff:solid_color",
   "rendererParams": {
     "hex": "#3D7B3F"

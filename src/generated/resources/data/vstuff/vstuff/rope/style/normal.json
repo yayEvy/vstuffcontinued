@@ -3,7 +3,6 @@
     "vstuff:basic_styles"
   ],
   "name": "ropestyle.vstuff.normal",
-  "rawName": "Normal",
   "renderer": "vstuff:normal",
   "rendererParams": {
     "scale": 1,
