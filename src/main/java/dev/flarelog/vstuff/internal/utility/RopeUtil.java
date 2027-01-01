@@ -88,8 +88,8 @@ public class RopeUtil {
         createRopeDrop(serverLevel, pos, RopeStyleManager.DEFAULT_KEY);
     }
 
-    /*
-    clears tag then puts the style back if there was one
+    /**
+     * Clears tag then puts the style back if there was one
      */
     public static void resetTag(ItemStack stack) {
         ResourceKey<RopeStyle> lastStyle = null;
@@ -126,10 +126,6 @@ public class RopeUtil {
         return hit == null ? null : hit.rope();
     }
 
-    /**
-     * The rope the player is looking at: the first one along their view within reach, not through blocks. Tests every
-     * segment between the anchors and body centres, so it follows the rope's actual shape.
-     */
     public static @Nullable RopeHit raycastRope(ServerLevel level, Player player) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0f);
