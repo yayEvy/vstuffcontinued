@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 @Getter
-public class Expr<T> {
+public class Expr<T extends Number> {
     private final String expr;
     private final T value;
 
@@ -13,11 +13,11 @@ public class Expr<T> {
         this.value = value;
     }
 
-    public static <T> Expr<T> of(T value) {
+    public static <T extends Number> Expr<T> of(T value) {
         return new Expr<>(null, value);
     }
 
-    public static <T> Expr<T> of(String expr) {
+    public static <T extends Number> Expr<T> of(String expr) {
         return new Expr<>(expr,  null);
     }
 

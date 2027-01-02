@@ -116,7 +116,6 @@ public class VStuff {
         if (MAPPER == null) {
             ObjectMapper mapper = ValkyrienSkiesMod.getVsCore().getStringMapper().copy();
             mapper.addMixIn(BodyShapeData.class, BodyShapeDataMixin.class);
-//            mapper.registerModule(new EitherModule());
             MAPPER = mapper;
             VStuff.LOGGER.info("Vstuff mapper initialised. Modules list: {}", MAPPER.getRegisteredModuleIds());
         }
