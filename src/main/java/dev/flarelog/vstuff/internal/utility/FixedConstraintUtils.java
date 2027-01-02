@@ -84,7 +84,7 @@ public class FixedConstraintUtils {
 
         VSFixedJoint newJoint;
 
-        VSFixedJoint oldJoint = (VSFixedJoint) nailToJoints.get(nail).getJoint();
+        VSJoint oldJoint = nailToJoints.get(nail).getJoint();
         Long id0 = oldJoint.getShipId0();
 
 
