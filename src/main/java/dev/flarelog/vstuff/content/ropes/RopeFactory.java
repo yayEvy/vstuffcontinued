@@ -193,7 +193,7 @@ public class RopeFactory {
 
         return new VsBodyCreateData(
                 VSGameUtilsKt.getDimensionId(level),
-                new BodyInertiaDataImpl(shape.getAabb().center(new Vector3d()), data.mass(), new Matrix3d()),
+                new BodyInertiaDataImpl(shape.getAabb().center(new Vector3d()), data.mass(), RopeUtil.boxInertia(data.mass(), shape)),
                 new BodyKinematicsImpl(new Vector3d(velocity), new Vector3d(), new BodyTransformImpl(new Vector3d(pos), new Quaterniond(rotation), new Vector3d(1), new Vector3d())),
                 shape,
                 false,

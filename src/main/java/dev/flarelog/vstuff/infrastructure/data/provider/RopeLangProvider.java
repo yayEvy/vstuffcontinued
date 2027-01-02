@@ -1,7 +1,7 @@
 package dev.flarelog.vstuff.infrastructure.data.provider;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
 public class RopeLangProvider {
@@ -10,7 +10,7 @@ public class RopeLangProvider {
         TRANSLATIONS.put(key, value);
     }
 
-    private static final Map<String, String> TRANSLATIONS = new HashMap<>();
+    private static final Map<String, String> TRANSLATIONS = new ConcurrentHashMap<>();
 
     public static void provideLang(BiConsumer<String, String> consumer) {
         for (Map.Entry<String, String> translation : TRANSLATIONS.entrySet()) {

@@ -25,7 +25,8 @@ public enum VStuffPackets {
 
     // to client
     OUTLINE(OutlinePacket.class, OutlinePacket::new, PLAY_TO_CLIENT),
-    PHYS_ROPE_ADD(AddRopePacket.class, AddRopePacket::new, PLAY_TO_CLIENT),
+    ROPE_ADD(AddRopePacket.class, AddRopePacket::new, PLAY_TO_CLIENT),
+    ROPE_UPDATE_BODIES(UpdateRopeBodiesPacket.class, UpdateRopeBodiesPacket::new, PLAY_TO_CLIENT),
     ROPE_REMOVE(RemoveRopePacket.class, RemoveRopePacket::new, PLAY_TO_CLIENT),
     ROPE_CLEAR_ALL(ClearAllRopesPacket.class, ClearAllRopesPacket::new, PLAY_TO_CLIENT),
 

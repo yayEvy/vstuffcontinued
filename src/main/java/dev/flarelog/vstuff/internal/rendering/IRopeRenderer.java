@@ -2,11 +2,16 @@ package dev.flarelog.vstuff.internal.rendering;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import org.joml.Vector3d;
 
 public interface IRopeRenderer {
-    void render(RopeRenderContext ctx, PoseStack pose, MultiBufferSource bufferSource, Vector3d[] curve, int[] light);
+    void render(RopePath path, PoseStack pose, MultiBufferSource buffers);
 
-    RenderType getRenderType();
+    default RollSource rollSource() {
+        return RollSource.TRANSPORT;
+    }
+
+    enum RollSource {
+        TRANSPORT,
+        BODY
+    }
 }

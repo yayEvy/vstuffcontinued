@@ -3,9 +3,9 @@ package dev.flarelog.vstuff.content.ropes;
 import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.content.ropes.type.RopeStrength;
+import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.content.ropes.type.data.CapsuleShapeParams;
 import dev.flarelog.vstuff.content.ropes.type.data.DistanceJointParams;
-import dev.flarelog.vstuff.content.ropes.type.RopeType;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
 import dev.flarelog.vstuff.internal.utility.DynValVector3d;
 import net.minecraft.data.worldgen.BootstapContext;
@@ -13,7 +13,6 @@ import net.minecraft.resources.ResourceKey;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.bodies.VsBodyDefaults;
 import org.valkyrienskies.core.api.bodies.shape.SphereBodyShapeData;
-import org.valkyrienskies.core.internal.joints.VSJointMaxForceTorque;
 
 public class VStuffRopeTypes {
     // default stuff
@@ -76,7 +75,6 @@ public class VStuffRopeTypes {
 
     private static DistanceJointParams.DistanceJointParamsBuilder joint() {
         return DistanceJointParams.builder()
-                .maxForceTorque(new VSJointMaxForceTorque(JOINT_MAX_FORCE_TORQUE, JOINT_MAX_FORCE_TORQUE))
                 .minDistance(0f)
                 .tolerance(JOINT_TOLERANCE)
                 .compliance(JOINT_COMPLIANCE)

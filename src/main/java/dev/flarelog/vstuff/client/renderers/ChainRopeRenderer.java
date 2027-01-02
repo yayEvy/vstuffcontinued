@@ -1,92 +1,47 @@
 package dev.flarelog.vstuff.client.renderers;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
-import org.joml.Vector3d;
-import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
-import dev.flarelog.vstuff.internal.rendering.RopeRenderContext;
 import dev.flarelog.vstuff.index.VStuffRenderTypes;
+import dev.flarelog.vstuff.internal.rendering.IRopeRenderer;
+import dev.flarelog.vstuff.internal.rendering.RopeMesh;
+import dev.flarelog.vstuff.internal.rendering.RopePath;
+import dev.flarelog.vstuff.internal.utility.RopeRenderUtils;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
 
-import static dev.flarelog.vstuff.internal.utility.RopeRenderUtils.*;
-
+/**
+ * Chain: two textured planes crossed along the rope. Renderer params:
+ * <pre>
+ * "texture": the chain texture                                         (required)
+ * "width":   width of each plane in blocks (default: the ropeThickness config * 3)
+ * "vScale":  texture repeats per block along the rope                  (default 1.2)
+ * </pre>
+ */
 public class ChainRopeRenderer implements IRopeRenderer {
 
+    public static final float DEFAULT_V_SCALE = 1.2f;
+
     private final ResourceLocation texture;
+    private final Double width; // null: follow the config
+    private final float vScale;
 
-    public ChainRopeRenderer(ResourceLocation texture) {
+    public ChainRopeRenderer(ResourceLocation texture, Double width, float vScale) {
         this.texture = texture;
+        this.width = width;
+        this.vScale = vScale;
+    }
+
+    public static ChainRopeRenderer fromParams(JsonObject params) {
+        ResourceLocation texture = ResourceLocation.bySeparator(params.get("texture").getAsString(), ':');
+        Double width = params.has("width") ? params.get("width").getAsDouble() : null;
+        return new ChainRopeRenderer(texture, width, NormalRopeRenderer.floatOr(params, "vScale", DEFAULT_V_SCALE));
     }
 
     @Override
-    public void render(RopeRenderContext ctx, PoseStack pose, MultiBufferSource bufferSource, Vector3d[] curve, int[] light) {
-        renderChainRope(pose, bufferSource.getBuffer(this.getRenderType()), curve, light);
-    }
-
-    @Override
-    public RenderType getRenderType() {
-        return VStuffRenderTypes.chainRenderer(this.texture);
-    }
-
-    private static void renderChainRope(PoseStack poseStack, VertexConsumer vertexConsumer,
-                                        Vector3d[] curvePoints, int[] lightValues) {
-        Matrix4f matrix = poseStack.last().pose();
-
-        double totalLen = 0;
-        double[] cumulativeDistances = new double[ROPE_CURVE_SEGMENTS + 1];
-        cumulativeDistances[0] = 0;
-        for (int i = 0; i < ROPE_CURVE_SEGMENTS; i++) {
-            totalLen += curvePoints[i].distance(curvePoints[i + 1]);
-            cumulativeDistances[i + 1] = totalLen;
-        }
-
-        double halfWidth = getRopeWidth() * 1.5;
-        double linkLengthInBlocks = 1.0;
-        double textureVScale = 1.2 / linkLengthInBlocks;
-
-        for (int i = 0; i < ROPE_CURVE_SEGMENTS; i++) {
-            Vector3d pStart = curvePoints[i];
-            Vector3d pEnd = curvePoints[i + 1];
-            Vector3d segDir = new Vector3d(pEnd).sub(pStart).normalize();
-
-            Vector3d up = new Vector3d();
-            Vector3d right = right(segDir, up);
-
-            Vector3d rScaled = new Vector3d(right).mul(halfWidth);
-            Vector3d uScaled = new Vector3d(up).mul(halfWidth);
-
-            float vStart = (float) (cumulativeDistances[i] * textureVScale);
-            float vEnd = (float) (cumulativeDistances[i + 1] * textureVScale);
-
-            renderFace(
-                    vertexConsumer,
-                    matrix,
-                    v3dSubAdd(pStart, rScaled, uScaled),
-                    v3dSubAdd(pStart, uScaled, rScaled),
-                    v3dSubAdd(pEnd, rScaled, uScaled),
-                    v3dSubAdd(pEnd, uScaled, rScaled),
-                    vStart,
-                    vEnd,
-                    lightValues[i],
-                    lightValues[i+1],
-                    new Vector3d(right).add(up).normalize()
-            );
-            renderFace(
-                    vertexConsumer,
-                    matrix,
-                    v3dAddAdd(pStart, rScaled, uScaled),
-                    v3dSubSub(pStart, rScaled, uScaled),
-                    v3dAddAdd(pEnd, rScaled, uScaled),
-                    v3dSubSub(pEnd, rScaled, uScaled),
-                    vStart,
-                    vEnd,
-                    lightValues[i],
-                    lightValues[i+1],
-                    new Vector3d(right).sub(up).normalize()
-            );
-        }
+    public void render(RopePath path, PoseStack pose, MultiBufferSource buffers) {
+        double halfWidth = width != null ? width / 2 : RopeRenderUtils.getRopeWidth() * 1.5;
+        RopeMesh.crossedPlanes(buffers.getBuffer(VStuffRenderTypes.chainRenderer(texture)), pose.last(), path,
+                halfWidth, vScale, 0xFFFFFFFF);
     }
 }

@@ -12,10 +12,6 @@
       "compliance": 10000,
       "damping": 100000,
       "maxDistance": "${maxDistance}",
-      "maxForceTorque": {
-        "maxForce": 10,
-        "maxTorque": 10
-      },
       "minDistance": 0,
       "stiffness": 10000000,
       "tolerance": 1000
@@ -27,10 +23,6 @@
       "compliance": 10000,
       "damping": 100000,
       "maxDistance": "${endLength}",
-      "maxForceTorque": {
-        "maxForce": 10,
-        "maxTorque": 10
-      },
       "minDistance": 0,
       "stiffness": 10000000,
       "tolerance": 1000

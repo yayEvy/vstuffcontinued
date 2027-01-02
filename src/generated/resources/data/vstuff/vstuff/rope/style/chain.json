@@ -9,7 +9,6 @@
   "placeSound": {
     "sound_id": "minecraft:block.chain.place"
   },
-  "rawName": "Chain",
   "renderer": "vstuff:chain",
   "rendererParams": {
     "scale": 1,

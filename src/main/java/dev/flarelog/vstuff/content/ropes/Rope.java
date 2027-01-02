@@ -60,7 +60,7 @@ public class Rope {
     @Getter private volatile boolean removed = false;
     @Getter @Setter private volatile boolean breaking = false;
 
-    private volatile float length;
+    @Getter @Setter private volatile float length;
     private final float spacing;
 
     private final FeedState end0;
@@ -177,8 +177,13 @@ public class Rope {
 
         if (tensionHandler.checkTension(level, dt, serverLevel, manager, this)) return; // snapped: the server thread removes it
 
-        winchHandler.tick(level, serverLevel, manager);
+        RopeUtil.applyDamping(this, level, dt);
 
+        if (this.getEnd0().isDirty() || this.getEnd1().isDirty()) {
+            manager.setDirty();
+        }
+
+        winchHandler.tick(level, serverLevel, manager);
     }
 
     public boolean allJointsCreated() {

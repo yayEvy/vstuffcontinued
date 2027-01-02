@@ -28,10 +28,6 @@
         "z": 0
       },
       "maxDistance": "${maxDistance - spacing}",
-      "maxForceTorque": {
-        "maxForce": 10,
-        "maxTorque": 10
-      },
       "minDistance": 0,
       "stiffness": 10000000,
       "tolerance": 1000
@@ -48,10 +44,6 @@
         "z": 0
       },
       "maxDistance": "${endLength - spacing / 2}",
-      "maxForceTorque": {
-        "maxForce": 10,
-        "maxTorque": 10
-      },
       "minDistance": 0,
       "stiffness": 10000000,
       "tolerance": 1000

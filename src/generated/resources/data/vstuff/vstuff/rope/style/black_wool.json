@@ -3,7 +3,6 @@
     "vstuff:wool_styles"
   ],
   "name": "ropestyle.vstuff.black_wool",
-  "rawName": "Black Wool",
   "renderer": "vstuff:normal",
   "rendererParams": {
     "scale": 0.5,

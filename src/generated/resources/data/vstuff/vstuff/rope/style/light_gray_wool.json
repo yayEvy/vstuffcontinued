@@ -3,7 +3,6 @@
     "vstuff:wool_styles"
   ],
   "name": "ropestyle.vstuff.light_gray_wool",
-  "rawName": "Light Gray Wool",
   "renderer": "vstuff:normal",
   "rendererParams": {
     "scale": 0.5,

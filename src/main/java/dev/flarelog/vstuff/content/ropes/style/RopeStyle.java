@@ -25,7 +25,6 @@ import java.util.Optional;
 
 public record RopeStyle (
         Component name,
-        String rawName,
         List<Holder<RopeCategory>> categories,
         Holder<RopeRendererType> renderer,
         JsonObject rendererParams,      // parsed by the renderer on client
@@ -48,7 +47,6 @@ public record RopeStyle (
 
     public static final Codec<RopeStyle> CODEC = RecordCodecBuilder.create(i -> i.group(
             CodecUtil.COMPONENT_TRANSLATABLE.fieldOf("name").forGetter(RopeStyle::name),
-            Codec.STRING.fieldOf("rawName").forGetter(RopeStyle::rawName),
             RopeCategory.CODEC.listOf().fieldOf("categories").forGetter(RopeStyle::categories),
             RopeRendererType.CODEC.fieldOf("renderer").forGetter(RopeStyle::renderer),
             CodecUtil.JSON_OBJECT.fieldOf("rendererParams").forGetter(RopeStyle::rendererParams),
@@ -58,7 +56,6 @@ public record RopeStyle (
     ).apply(i, RopeStyle::new)); // codec of doom and despair
 
     public static class Builder {
-        private String rawName;
         private Component name;
         private final ArrayList<Holder<RopeCategory>> categories;
         private Holder<RopeRendererType> renderer;
@@ -74,11 +71,10 @@ public record RopeStyle (
             this.snapSound = null;
         }
 
-        public Builder name(String rawName) {
-            this.rawName = rawName;
-            String translationKey = "ropestyle.vstuff." + TagUtils.sanitizeFileName(rawName);
+        public Builder name(String englishName) {
+            String translationKey = "ropestyle.vstuff." + TagUtils.sanitizeFileName(englishName);
             this.name = Component.translatable(translationKey);
-            RopeLangProvider.addTranslation(translationKey, rawName);
+            RopeLangProvider.addTranslation(translationKey, englishName); // read by datagen after it runs this bootstrap
             return this;
         }
 
@@ -139,7 +135,7 @@ public record RopeStyle (
         }
 
         public RopeStyle build() {
-            return new RopeStyle(name, rawName, categories, renderer, rendererParams, placeSound, breakSound, Optional.ofNullable(snapSound));
+            return new RopeStyle(name, categories, renderer, rendererParams, placeSound, breakSound, Optional.ofNullable(snapSound));
         }
     }
 }

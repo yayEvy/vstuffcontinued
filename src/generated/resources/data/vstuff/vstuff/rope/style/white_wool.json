@@ -3,7 +3,6 @@
     "vstuff:wool_styles"
   ],
   "name": "ropestyle.vstuff.white_wool",
-  "rawName": "White Wool",
   "renderer": "vstuff:normal",
   "rendererParams": {
     "scale": 0.5,

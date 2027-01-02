@@ -13,17 +13,15 @@ import static dev.flarelog.vstuff.internal.utility.TagUtils.sanitizeFileName;
 
 public record RopeCategory(
         Component name,
-        String rawName,
         int order
 ) {
-    public RopeCategory(String name, int order) {
-        this(Component.translatable("ropecategory.vstuff." + sanitizeFileName(name)), name, order);
-        RopeLangProvider.addTranslation("ropecategory.vstuff." + sanitizeFileName(name), name);
+    public RopeCategory(String englishName, int order) {
+        this(Component.translatable("ropecategory.vstuff." + sanitizeFileName(englishName)), order);
+        RopeLangProvider.addTranslation("ropecategory.vstuff." + sanitizeFileName(englishName), englishName);
     }
 
     public static final Codec<RopeCategory> DIRECT_CODEC = RecordCodecBuilder.create(i -> i.group(
             CodecUtil.COMPONENT_TRANSLATABLE.fieldOf("name").forGetter(RopeCategory::name),
-            Codec.STRING.fieldOf("rawName").forGetter(RopeCategory::rawName),
             Codec.INT.fieldOf("order").forGetter(RopeCategory::order)
     ).apply(i, RopeCategory::new));
 

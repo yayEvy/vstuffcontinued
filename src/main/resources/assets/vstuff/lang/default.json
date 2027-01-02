@@ -77,8 +77,6 @@
   "vstuff.phys_grabber.tooltip.summary": "A method of _moving ships_ around! Scroll to change the _held distance_",
   "vstuff.tooltip.hold_for_details": "Hold [%s] for summary",
 
-  "ropecategory.vstuff.uncategorized": "Uncategorized",
-
   "vstuff.keyinfo.rope_menu_open": "Opens Rope Styler",
   "vstuff.keyinfo.phys_grabber_distance_change": "Change Held Ship Distance",
 
