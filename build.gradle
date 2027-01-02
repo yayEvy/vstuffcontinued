@@ -1,27 +1,14 @@
-buildscript {
-    repositories {
-        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
-        maven {
-            url "https://plugins.gradle.org/m2/"
-        }
-        mavenCentral()
-    }
-    dependencies {
-        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
-    }
-}
-
 plugins {
     id 'eclipse'
     id 'idea'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.38' // from Forge's maven (pluginManagement); repo.spongepowered.org is unreliable
     id 'org.parchmentmc.librarian.forgegradle' version '1.+'
     id 'com.gradleup.shadow' version '8.3.11'
     id "org.flixelgdx.docletmd" version "0.2.1"
 }
 
 apply plugin: 'maven-publish'
-apply plugin: 'org.spongepowered.mixin'
 
 mixin {
     add sourceSets.main, "vstuff.refmap.json"
