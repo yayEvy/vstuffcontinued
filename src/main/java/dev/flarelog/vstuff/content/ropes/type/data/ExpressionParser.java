@@ -52,6 +52,11 @@ public class ExpressionParser {
         return node;
     }
 
+    public static boolean isExpression(String expr) {
+        Matcher m = EXPR.matcher(expr);
+        return m.matches();
+    }
+
     private static JsonNode tryCalculateExpression(JsonNode textNode, JexlContext ctx) {
         Matcher m = EXPR.matcher(textNode.asText());
         if (!m.matches()) return textNode; // not exp

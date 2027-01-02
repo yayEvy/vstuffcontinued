@@ -8,7 +8,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.WritableRegistry;
 import net.minecraft.resources.ResourceKey;
 import org.jetbrains.annotations.ApiStatus;
-import dev.flarelog.vstuff.client.VStuffRopeRendererTypes;
+import dev.flarelog.vstuff.index.VStuffRopeRendererTypes;
 import dev.flarelog.vstuff.internal.rendering.RopeRendererType;
 
 public class VStuffBuiltInRegistries {

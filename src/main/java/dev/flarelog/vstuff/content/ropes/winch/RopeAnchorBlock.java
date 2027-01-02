@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import dev.flarelog.vstuff.index.VStuffBlockEntities;
 import dev.flarelog.vstuff.index.VStuffShapes;
 
-import static dev.flarelog.vstuff.content.ropes.util.IRopeActor.CONNECTED;
+import static dev.flarelog.vstuff.content.ropes.api.IRopeActor.CONNECTED;
 
 public class RopeAnchorBlock extends DirectionalBlock implements IBE<RopeAnchorBlockEntity> {
 

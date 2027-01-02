@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.client;
+package dev.flarelog.vstuff.index;
 
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.client.renderers.ChainRopeRenderer;

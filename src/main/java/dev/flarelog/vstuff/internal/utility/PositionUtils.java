@@ -1,6 +1,5 @@
 package dev.flarelog.vstuff.internal.utility;
 
-import dev.flarelog.vstuff.content.physics.VSUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;

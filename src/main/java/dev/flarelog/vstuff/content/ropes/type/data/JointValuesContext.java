@@ -1,6 +1,6 @@
 package dev.flarelog.vstuff.content.ropes.type.data;
 
-import dev.flarelog.vstuff.content.ropes.VStuffRopeTypes;
+import dev.flarelog.vstuff.index.VStuffRopeTypes;
 
 import java.util.Map;
 

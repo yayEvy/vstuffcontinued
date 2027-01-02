@@ -1,4 +1,6 @@
-package dev.flarelog.vstuff.content.ropes;
+package dev.flarelog.vstuff.content.ropes.data;
+
+import dev.flarelog.vstuff.content.ropes.Rope;
 
 public class RopeResult {
     public final Rope rope;

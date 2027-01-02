@@ -9,7 +9,7 @@ hide_title: true
 
 *`class`*
 
-`dev.flarelog.vstuff.content.ropes.VStuffRopeStyles`
+`dev.flarelog.vstuff.index.VStuffRopeStyles`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">class</span> <span class="dm-fn">VStuffRopeStyles</span></span></div>
 

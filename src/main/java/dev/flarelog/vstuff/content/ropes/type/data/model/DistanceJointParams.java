@@ -1,8 +1,7 @@
-package dev.flarelog.vstuff.content.ropes.type.data;
+package dev.flarelog.vstuff.content.ropes.type.data.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.mojang.datafixers.util.Either;
-import dev.flarelog.vstuff.internal.utility.DynValVector3d;
+import dev.flarelog.vstuff.content.ropes.type.data.Expr;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import org.valkyrienskies.core.internal.joints.VSJoint;
@@ -19,7 +18,7 @@ public class DistanceJointParams {
     private final DynValVector3d jointOffset1;
 
     private final Float minDistance;
-    private final Either<Float, String> maxDistance;
+    private final Expr<Float> maxDistance;
     private final Float tolerance;
     private final Float stiffness;
     private final Float damping;

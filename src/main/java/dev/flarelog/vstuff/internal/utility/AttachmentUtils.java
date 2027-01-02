@@ -6,7 +6,6 @@ import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
-import dev.flarelog.vstuff.content.physics.VSUtil;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 
 import net.minecraft.core.BlockPos;

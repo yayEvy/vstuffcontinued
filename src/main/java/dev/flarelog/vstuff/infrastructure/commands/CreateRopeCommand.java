@@ -1,7 +1,7 @@
 package dev.flarelog.vstuff.infrastructure.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import dev.flarelog.vstuff.content.physics.VSUtil;
+import dev.flarelog.vstuff.internal.utility.VSUtil;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceKeyArgument;

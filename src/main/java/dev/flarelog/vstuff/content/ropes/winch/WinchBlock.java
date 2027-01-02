@@ -33,7 +33,7 @@ import dev.flarelog.vstuff.index.VStuffShapes;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
-import static dev.flarelog.vstuff.content.ropes.util.IRopeActor.CONNECTED;
+import static dev.flarelog.vstuff.content.ropes.api.IRopeActor.CONNECTED;
 
 public class WinchBlock extends DirectionalKineticBlock implements IBE<WinchBlockEntity>, IWrenchable {
 

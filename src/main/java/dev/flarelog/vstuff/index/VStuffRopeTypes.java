@@ -1,13 +1,13 @@
-package dev.flarelog.vstuff.content.ropes;
+package dev.flarelog.vstuff.index;
 
-import com.mojang.datafixers.util.Either;
 import dev.flarelog.vstuff.VStuff;
 import dev.flarelog.vstuff.content.ropes.type.RopeStrength;
 import dev.flarelog.vstuff.content.ropes.type.RopeType;
-import dev.flarelog.vstuff.content.ropes.type.data.CapsuleShapeParams;
-import dev.flarelog.vstuff.content.ropes.type.data.DistanceJointParams;
+import dev.flarelog.vstuff.content.ropes.type.data.Expr;
+import dev.flarelog.vstuff.content.ropes.type.data.model.CapsuleShapeParams;
+import dev.flarelog.vstuff.content.ropes.type.data.model.DistanceJointParams;
+import dev.flarelog.vstuff.content.ropes.type.data.model.DynValVector3d;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
-import dev.flarelog.vstuff.internal.utility.DynValVector3d;
 import net.minecraft.data.worldgen.BootstapContext;
 import net.minecraft.resources.ResourceKey;
 import org.joml.Vector3d;
@@ -20,15 +20,14 @@ public class VStuffRopeTypes {
     public static Float JOINT_TOLERANCE = 1e3f;
     public static Float JOINT_STIFFNESS = 1e7f;
     public static Float JOINT_DAMPING = 1e5f;
-    public static float JOINT_MAX_FORCE_TORQUE = 1e1f;
     public static double SEGMENT_RADIUS = 0.125;
     public static double SEGMENT_MASS = 50;
     public static double SAG_FACTOR = 0.08; // higher = more sag
 
     public static void bootstrap(BootstapContext<RopeType> ctx) {
         register(ctx, "normal", RopeType.create(
-                        joint().maxDistance(Either.right("${endLength}")).build(),
-                        joint().maxDistance(Either.right("${maxDistance}")).build(),
+                        joint().maxDistance(Expr.of("endLength")).build(),
+                        joint().maxDistance(Expr.of("maxDistance")).build(),
                         RopeType.BodyData.create(
                                 new SphereBodyShapeData(SEGMENT_RADIUS),
                                 SEGMENT_MASS,
@@ -44,19 +43,19 @@ public class VStuffRopeTypes {
 
 
         String halfS = "spacing / 2";
-        DynValVector3d tip = alongX(expr(halfS));
-        DynValVector3d tail = alongX(expr("-" + halfS));
+        DynValVector3d tip = alongX(halfS);
+        DynValVector3d tail = alongX("-" + halfS);
 
         register(ctx, "test", RopeType.create(
-                joint().maxDistance(Either.right(expr("endLength - " + halfS)))
+                joint().maxDistance(Expr.of("endLength - " + halfS))
                         .jointOffset1(tail)
                         .build(),
-                joint().maxDistance(Either.right(expr("maxDistance - spacing")))
+                joint().maxDistance(Expr.of("maxDistance - spacing"))
                         .jointOffset0(tip)
                         .jointOffset1(tail)
                         .build(),
                 RopeType.BodyData.create(
-                        new CapsuleShapeParams(SEGMENT_RADIUS, Either.right(expr(halfS + " - " + SEGMENT_RADIUS))),
+                        new CapsuleShapeParams(SEGMENT_RADIUS, Expr.of(halfS + " - " + SEGMENT_RADIUS)),
                                 SEGMENT_MASS,
                                 new Vector3d(1, 0, 0), // the capsule axis lies along the rope
                                 VsBodyDefaults.DEFAULT_STATIC_FRICTION_COEFFICIENT,
@@ -69,10 +68,6 @@ public class VStuffRopeTypes {
         );
     }
 
-    private static String expr(String jexl) {
-        return "${" + jexl + "}";
-    }
-
     private static DistanceJointParams.DistanceJointParamsBuilder joint() {
         return DistanceJointParams.builder()
                 .minDistance(0f)
@@ -83,7 +78,7 @@ public class VStuffRopeTypes {
     }
 
     private static DynValVector3d alongX(String expression) {
-        return new DynValVector3d(Either.right(expression), Either.left(0d), Either.left(0d));
+        return new DynValVector3d(Expr.of(expression), Expr.of(0d), Expr.of(0d));
     }
 
     private static void register(BootstapContext<RopeType> ctx, String name, RopeType type) {

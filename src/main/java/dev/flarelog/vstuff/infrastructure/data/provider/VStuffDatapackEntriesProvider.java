@@ -1,6 +1,6 @@
 package dev.flarelog.vstuff.infrastructure.data.provider;
 
-import dev.flarelog.vstuff.content.ropes.VStuffRopeTypes;
+import dev.flarelog.vstuff.index.VStuffRopeTypes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
 import net.minecraft.core.registries.Registries;
@@ -8,8 +8,8 @@ import net.minecraft.data.PackOutput;
 import net.minecraftforge.common.data.DatapackBuiltinEntriesProvider;
 import net.minecraftforge.registries.ForgeRegistries;
 import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.content.ropes.VStuffRopeCategories;
-import dev.flarelog.vstuff.content.ropes.VStuffRopeStyles;
+import dev.flarelog.vstuff.index.VStuffRopeCategories;
+import dev.flarelog.vstuff.index.VStuffRopeStyles;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
 import dev.flarelog.vstuff.infrastructure.worldgen.VStuffBiomeModifiers;
 import dev.flarelog.vstuff.infrastructure.worldgen.VStuffConfiguredFeatures;

@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
+import dev.flarelog.vstuff.content.ropes.api.IRopeActor;
 import dev.flarelog.vstuff.content.ropes.RopeManager;
 import dev.flarelog.vstuff.content.ropes.Rope;
 

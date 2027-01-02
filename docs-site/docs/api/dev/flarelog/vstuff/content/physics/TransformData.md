@@ -9,7 +9,7 @@ hide_title: true
 
 *`record`*
 
-`dev.flarelog.vstuff.content.physics.TransformData`
+`dev.flarelog.vstuff.content.physics.physgrabber.PhysGrabberItemRenderer.TransformData`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">final</span> <span class="dm-kw">record</span> <span class="dm-fn">TransformData</span>(<span class="dm-type">Vector3f</span> <span class="dm-param">offset</span>, <span class="dm-type">Vector3f</span> <span class="dm-param">rotation</span>)</span></div>
 

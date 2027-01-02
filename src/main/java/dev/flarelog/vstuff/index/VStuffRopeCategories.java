@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.content.ropes;
+package dev.flarelog.vstuff.index;
 
 import net.minecraft.data.worldgen.BootstapContext;
 import net.minecraft.resources.ResourceKey;

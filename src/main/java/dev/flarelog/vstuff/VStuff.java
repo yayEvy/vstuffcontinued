@@ -4,10 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import dev.flarelog.vstuff.content.physics.levituff.LevituffBlockEntity;
+import dev.flarelog.vstuff.content.physics.levituff.attachment.LevituffAttachment;
+import dev.flarelog.vstuff.content.physics.levituff.attachment.RefinedLevituffAttachment;
+import dev.flarelog.vstuff.content.physics.physgrabber.PhysGrabberServerAttachment;
+import dev.flarelog.vstuff.content.physics.ships.reactionwheel.ReactionWheelAttachment;
+import dev.flarelog.vstuff.content.physics.ships.thrust.ThrusterForceAttachment;
 import dev.flarelog.vstuff.content.ropes.RopeManager;
 import dev.flarelog.vstuff.content.ropes.type.data.BodyShapeDataMixin;
-import dev.flarelog.vstuff.content.ropes.type.data.EitherModule;
 import dev.flarelog.vstuff.index.*;
+import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
+import dev.flarelog.vstuff.infrastructure.data.VStuffDatagen;
 import dev.flarelog.vstuff.network.VStuffPackets;
 import net.createmod.catnip.lang.LangBuilder;
 import net.minecraft.network.chat.Component;
@@ -22,18 +28,11 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
+import org.valkyrienskies.core.api.VsBeta;
 import org.valkyrienskies.core.api.bodies.shape.BodyShapeData;
 import org.valkyrienskies.core.api.ships.ShipPhysicsListener;
 import org.valkyrienskies.mod.api.ValkyrienSkies;
 import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
-import dev.flarelog.vstuff.content.physics.levituff.attachment.LevituffAttachment;
-import dev.flarelog.vstuff.content.physics.levituff.attachment.RefinedLevituffAttachment;
-import dev.flarelog.vstuff.content.physics.ships.reactionwheel.ReactionWheelAttachment;
-import dev.flarelog.vstuff.content.physics.physgrabber.PhysGrabberServerAttachment;
-import dev.flarelog.vstuff.content.physics.ships.thrust.ThrusterForceAttachment;
-import dev.flarelog.vstuff.infrastructure.config.VStuffConfigs;
-import org.valkyrienskies.core.api.VsBeta;
-import dev.flarelog.vstuff.infrastructure.data.VStuffDatagen;
 
 
 @Mod(VStuff.MOD_ID)
@@ -117,7 +116,7 @@ public class VStuff {
         if (MAPPER == null) {
             ObjectMapper mapper = ValkyrienSkiesMod.getVsCore().getStringMapper().copy();
             mapper.addMixIn(BodyShapeData.class, BodyShapeDataMixin.class);
-            mapper.registerModule(new EitherModule());
+//            mapper.registerModule(new EitherModule());
             MAPPER = mapper;
             VStuff.LOGGER.info("Vstuff mapper initialised. Modules list: {}", MAPPER.getRegisteredModuleIds());
         }

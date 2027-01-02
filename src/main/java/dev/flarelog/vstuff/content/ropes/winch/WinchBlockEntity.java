@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.world.PhysLevel;
 import org.valkyrienskies.mod.api.BlockEntityPhysicsListener;
-import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
+import dev.flarelog.vstuff.content.ropes.api.IRopeActor;
 import dev.flarelog.vstuff.content.ropes.RopeManager;
 import dev.flarelog.vstuff.content.ropes.RopeFactory;
 import dev.flarelog.vstuff.index.VStuffBlockEntities;

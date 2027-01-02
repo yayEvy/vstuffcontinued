@@ -1,4 +1,4 @@
-package dev.flarelog.vstuff.content.ropes.util;
+package dev.flarelog.vstuff.content.ropes.api;
 
 import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
 import net.minecraft.core.BlockPos;

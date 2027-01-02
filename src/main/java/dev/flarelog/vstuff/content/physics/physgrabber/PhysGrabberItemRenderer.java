@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.content.physics.TransformData;
 
 public class PhysGrabberItemRenderer extends CustomRenderedItemModelRenderer {
 
@@ -65,5 +64,13 @@ public class PhysGrabberItemRenderer extends CustomRenderedItemModelRenderer {
 
     public static Vector3f getTipOffset() {
         return TIP_OFFSET;
+    }
+
+    public static record TransformData(Vector3f offset, Vector3f rotation) {
+
+        public @NotNull String toString() {
+            return "TransformData with offset=" + this.offset + ", rotation=" + this.rotation;
+        }
+
     }
 }

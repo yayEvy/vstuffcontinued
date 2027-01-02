@@ -1,9 +1,6 @@
-package dev.flarelog.vstuff.content.ropes.type;
+package dev.flarelog.vstuff.content.ropes;
 
 import dev.flarelog.vstuff.VStuff;
-import dev.flarelog.vstuff.content.ropes.Rope;
-import dev.flarelog.vstuff.content.ropes.RopeFactory;
-import dev.flarelog.vstuff.content.ropes.RopeManager;
 import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
 import dev.flarelog.vstuff.content.ropes.data.RopeSegment;
 import dev.flarelog.vstuff.content.ropes.type.data.JointValuesContext;

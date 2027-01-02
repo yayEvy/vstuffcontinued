@@ -1,11 +1,11 @@
-package dev.flarelog.vstuff.content.ropes.type.data;
+package dev.flarelog.vstuff.content.ropes.type.data.model;
 
-import com.mojang.datafixers.util.Either;
+import dev.flarelog.vstuff.content.ropes.type.data.Expr;
 import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
 public class CapsuleShapeParams {
     private final String type = "capsule";
     private final double radius;
-    private final Either<Double, String> halfLength;
+    private final Expr<Double> halfLength;
 }

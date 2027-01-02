@@ -9,7 +9,7 @@ hide_title: true
 
 *`class`*
 
-`dev.flarelog.vstuff.content.physics.VSUtil`
+`dev.flarelog.vstuff.internal.utility.VSUtil`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">class</span> <span class="dm-fn">VSUtil</span></span></div>
 

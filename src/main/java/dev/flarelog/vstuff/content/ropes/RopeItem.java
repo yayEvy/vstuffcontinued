@@ -2,7 +2,7 @@ package dev.flarelog.vstuff.content.ropes;
 
 import dev.flarelog.vstuff.content.ropes.style.RopeStyleManager;
 import dev.flarelog.vstuff.content.ropes.data.LocalPosAndBodyId;
-import dev.flarelog.vstuff.content.ropes.util.IRopeActor;
+import dev.flarelog.vstuff.content.ropes.api.IRopeActor;
 import dev.flarelog.vstuff.index.VStuffAdvancements;
 import dev.flarelog.vstuff.infrastructure.registry.VStuffRegistries;
 import net.minecraft.ChatFormatting;

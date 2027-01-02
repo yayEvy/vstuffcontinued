@@ -9,7 +9,7 @@ hide_title: true
 
 *`interface`*
 
-`dev.flarelog.vstuff.content.ropes.util.IRopeActor`
+`dev.flarelog.vstuff.content.ropes.api.IRopeActor`
 
 <div class="dm-decl"><span class="dm-code"><span class="dm-kw">public</span> <span class="dm-kw">interface</span> <span class="dm-fn">IRopeActor</span></span></div>
 
